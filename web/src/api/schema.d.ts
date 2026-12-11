@@ -957,6 +957,8 @@ export interface paths {
         /**
          * Ingest Form
          * @description Pull new rows from the Google Form response tab and re-clean.
+         *
+         *     409 when registration is closed or no Form is linked to the Sheet yet.
          */
         post: operations["ingest_form_registration_ingest_form_post"];
         delete?: never;
@@ -1025,6 +1027,26 @@ export interface paths {
         };
         /** Report */
         get: operations["report_registration_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registration/sync-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sync Status
+         * @description How the last Form pull went (timer or button). ``at`` is "" before the first.
+         */
+        get: operations["sync_status_registration_sync_status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2072,6 +2094,21 @@ export interface components {
             teams: number;
             /** Tracks */
             tracks: components["schemas"]["Count"][];
+        };
+        /** SyncStatusOut */
+        SyncStatusOut: {
+            /** At */
+            at: string;
+            /** Error */
+            error: string;
+            /** Interval Seconds */
+            interval_seconds: number;
+            /** New */
+            new: number;
+            /** Ok */
+            ok: boolean;
+            /** Participants */
+            participants: number;
         };
         /** TeamArrivalOut */
         TeamArrivalOut: {
@@ -3713,6 +3750,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+        };
+    };
+    sync_status_registration_sync_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncStatusOut"];
                 };
             };
         };

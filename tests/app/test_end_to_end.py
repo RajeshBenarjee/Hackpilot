@@ -11,6 +11,7 @@ from hackpilot.app import AppSettings, HackPilot, build_hackpilot, create_app
 from hackpilot.arrival.config import CallChannel
 from hackpilot.core.config import Mode
 from hackpilot.core.events import LeaderStatusChanged, RegistrationsUpdated
+from hackpilot.registration.domain import FormNotLinkedError
 from tests.fakes import ManualScheduler, RecordingNotifier
 
 NEW_TEAM_CSV = (
@@ -211,3 +212,29 @@ def test_bot_invite_proposal_round_trip(world: World, client: TestClient) -> Non
     assert len(world.notifier.organizer) == 23  # no coordinators assigned yet
     audit = client.get("/audit-log").json()
     assert audit[-1]["proposal_id"] == proposal["id"]
+
+
+def test_form_sync_status_follows_the_pull_button(
+    client: TestClient, world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = client.get("/registration/sync-status").json()
+    assert before == {
+        "interval_seconds": 0.0,
+        "at": "",
+        "ok": True,
+        "new": 0,
+        "participants": 0,
+        "error": "",
+    }
+    pulled = client.post("/registration/ingest-form").json()
+    after = client.get("/registration/sync-status").json()
+    assert after["ok"] and after["at"] and after["participants"] == pulled["report"]["participants"]
+
+    def not_linked() -> object:
+        raise FormNotLinkedError("No tab 'Form Responses 1' in the Sheet yet.")
+
+    monkeypatch.setattr(world.hp.registration.form_sync, "_ingest", not_linked)
+    refused = client.post("/registration/ingest-form")
+    assert refused.status_code == 409 and "Form Responses 1" in refused.json()["detail"]
+    status = client.get("/registration/sync-status").json()
+    assert not status["ok"] and "Form Responses 1" in status["error"]

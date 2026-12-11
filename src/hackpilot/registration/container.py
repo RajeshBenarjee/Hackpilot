@@ -6,11 +6,14 @@ from pathlib import Path
 from hackpilot.core.config import Mode
 from hackpilot.core.events import EventPublisher
 from hackpilot.core.paths import PROJECT_ROOT
+from hackpilot.core.ports import Scheduler
 from hackpilot.core.sheets.csv_seed import seed_tab_from_csv
 from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.worksheet import Worksheet
+from hackpilot.core.threading_scheduler import ThreadingScheduler
 from hackpilot.registration.adapters.catalog_csv import load_catalogs, station_modes
 from hackpilot.registration.adapters.sheet_stores import (
+    LinkedFormSource,
     SheetFormSource,
     SheetLeaderBoard,
     SheetParticipantStore,
@@ -18,8 +21,10 @@ from hackpilot.registration.adapters.sheet_stores import (
 )
 from hackpilot.registration.config import RegistrationSettings
 from hackpilot.registration.domain import Catalogs, CleaningRules
+from hackpilot.registration.ports import FormResponseSource
 from hackpilot.registration.services import (
     AnalyticsService,
+    FormSyncService,
     LeaderSyncService,
     RegistrationService,
 )
@@ -33,6 +38,16 @@ class RegistrationContainer:
     registrations: RegistrationService
     leader_sync: LeaderSyncService
     analytics: AnalyticsService
+    form_sync: FormSyncService
+    scheduler: Scheduler
+
+    def start(self) -> None:
+        """App startup: begin pulling Form answers if FORM_SYNC_SECONDS > 0."""
+        self.form_sync.start(self.scheduler)
+
+    def close(self) -> None:
+        self.form_sync.stop()
+        self.scheduler.shutdown()
 
 
 def cleaning_rules(settings: RegistrationSettings) -> CleaningRules:
@@ -57,10 +72,15 @@ def build_registration(
     events: EventPublisher | None = None,
     catalogs: Catalogs | None = None,
     fake_form_csv: Path = FAKE_FORM_CSV,
+    scheduler: Scheduler | None = None,
 ) -> RegistrationContainer:
-    form_tab = spreadsheet.worksheet(settings.form_responses_tab)
+    form: FormResponseSource
     if settings.mode is Mode.FAKE:
+        form_tab = spreadsheet.worksheet(settings.form_responses_tab)
         seed_form_tab(form_tab, fake_form_csv)
+        form = SheetFormSource(form_tab)
+    else:  # never create the tab: the linked Form must own the name
+        form = LinkedFormSource(spreadsheet, settings.form_responses_tab)
     catalogs = catalogs or load_catalogs(settings.catalog_dir)
     store = SheetParticipantStore(
         spreadsheet.worksheet(settings.participants_tab),
@@ -74,7 +94,7 @@ def build_registration(
     )
     registrations = RegistrationService(
         SheetRawRegistrationStore(spreadsheet.worksheet(settings.raw_registrations_tab)),
-        SheetFormSource(form_tab),
+        form,
         store,
         catalogs,
         cleaning_rules(settings),
@@ -86,4 +106,6 @@ def build_registration(
         registrations=registrations,
         leader_sync=leader_sync,
         analytics=AnalyticsService(store, registrations.report),
+        form_sync=FormSyncService(registrations.ingest_form, settings.form_sync_seconds),
+        scheduler=scheduler or ThreadingScheduler(),
     )

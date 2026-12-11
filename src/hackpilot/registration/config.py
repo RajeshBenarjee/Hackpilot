@@ -27,3 +27,5 @@ class RegistrationSettings(CoreSettings):
     catalog_dir: Path = CATALOG_DIR
     # Re-sync team leaders into the Leaders tab after every ingest.
     auto_sync_leaders: bool = True
+    # Pull new Google Form answers every N seconds while the API runs (0 = only on demand).
+    form_sync_seconds: float = Field(default=0, ge=0)

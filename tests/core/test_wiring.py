@@ -5,7 +5,7 @@ import pytest
 
 from hackpilot.core import wiring
 from hackpilot.core.config import CoreSettings, Mode
-from hackpilot.core.llm import FakeLLM, NimLLM
+from hackpilot.core.llm import FakeLLM, NimLLM, UnconfiguredLLM
 from hackpilot.core.ports import LLMError, RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
 from hackpilot.core.sheets.spreadsheet import GspreadSpreadsheet, InMemorySpreadsheet
@@ -66,7 +66,9 @@ def test_live_worksheet_not_found_names_the_tab(monkeypatch: pytest.MonkeyPatch)
         wiring.open_worksheet(live(google_sheet_id="abc", google_worksheet_name="Sheet1"))
 
 
-def test_live_llm_needs_a_key() -> None:
+def test_live_llm_without_a_key_fails_each_call_so_callers_use_rules() -> None:
+    llm = wiring.build_llm(live())
+    assert isinstance(llm, UnconfiguredLLM)
     with pytest.raises(LLMError, match="NVIDIA_API_KEY"):
-        wiring.build_llm(live())
+        llm.complete("write a post")
     assert isinstance(wiring.build_llm(live(nvidia_api_key="nvapi-x")), NimLLM)

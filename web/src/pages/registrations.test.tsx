@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { calls, mockApi, status } from "@/test/api";
-import { quality, registrationApi } from "@/test/fixtures";
+import { quality, registrationApi, syncStatus } from "@/test/fixtures";
 import { renderApp } from "@/test/render";
 
 const ingested = { received: 3, new: 3, report: { ...quality, rejected_by_reason: {} } };
@@ -61,4 +61,21 @@ test("team leaders are previewed, then sent to arrivals", async () => {
   expect(await screen.findByText("T2: team has no leader")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Send 1 leader" }));
   expect(await screen.findByText(/1 added, 0 updated/)).toBeInTheDocument();
+});
+
+test("says when the sign-up form was last read and how often", async () => {
+  mockApi(registrationApi());
+  renderApp("/registrations");
+  expect(await screen.findByText(/Sign-up form last read/)).toHaveTextContent("1 Dec, 09:00 am: 2 new answers. Checked every 5 minutes.");
+});
+
+test("a form that cannot be read is shown with the server's reason", async () => {
+  mockApi({
+    ...registrationApi(),
+    "GET /registration/sync-status": { ...syncStatus, ok: false, new: 0, error: "No tab 'Form Responses 1' in the Sheet yet. Link the Google Form to this Sheet." },
+  });
+  renderApp("/registrations");
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("The sign-up form could not be read.");
+  expect(alert).toHaveTextContent("Link the Google Form to this Sheet.");
 });

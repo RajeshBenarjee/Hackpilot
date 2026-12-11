@@ -10,9 +10,9 @@ import httpx
 
 from hackpilot.core.config import CoreSettings, Mode
 from hackpilot.core.console_notifier import ConsoleNotifier
-from hackpilot.core.llm import FakeLLM, LLMPort, NimLLM
+from hackpilot.core.llm import FakeLLM, LLMPort, NimLLM, UnconfiguredLLM
 from hackpilot.core.mail import Mailer, OutboxMailer, SmtpMailer, UnconfiguredMailer
-from hackpilot.core.ports import LLMError, Notifier, NotifierError, RepositoryError
+from hackpilot.core.ports import Notifier, NotifierError, RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
 from hackpilot.core.sheets.spreadsheet import GspreadSpreadsheet, InMemorySpreadsheet, Spreadsheet
 from hackpilot.core.telegram.bot_api import TelegramApiError, TelegramBot, TelegramBotApi
@@ -62,11 +62,12 @@ def open_spreadsheet(settings: CoreSettings) -> Spreadsheet:
 
 
 def build_llm(settings: CoreSettings) -> LLMPort:
-    """Fake mode: deterministic FakeLLM. Live: NVIDIA NIM (needs NVIDIA_API_KEY)."""
+    """Fake mode: deterministic FakeLLM. Live: NVIDIA NIM, or without NVIDIA_API_KEY a
+    stand-in that always fails, so posts and reports use their rule-based text."""
     if settings.mode is Mode.FAKE:
         return FakeLLM()
     if settings.nvidia_api_key is None:
-        raise LLMError("NVIDIA_API_KEY is not set")
+        return UnconfiguredLLM("NVIDIA_API_KEY is not set; using rule-based text")
     return NimLLM(
         settings.nvidia_api_key,
         settings.llm_model,

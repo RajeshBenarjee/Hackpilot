@@ -2319,6 +2319,44 @@
         "title": "SummaryOut",
         "type": "object"
       },
+      "SyncStatusOut": {
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "interval_seconds": {
+            "title": "Interval Seconds",
+            "type": "number"
+          },
+          "new": {
+            "title": "New",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "participants": {
+            "title": "Participants",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "interval_seconds",
+          "at",
+          "ok",
+          "new",
+          "participants",
+          "error"
+        ],
+        "title": "SyncStatusOut",
+        "type": "object"
+      },
       "TeamArrivalOut": {
         "properties": {
           "delay_minutes": {
@@ -4784,7 +4822,7 @@
     },
     "/registration/ingest-form": {
       "post": {
-        "description": "Pull new rows from the Google Form response tab and re-clean.",
+        "description": "Pull new rows from the Google Form response tab and re-clean.\n\n409 when registration is closed or no Form is linked to the Sheet yet.",
         "operationId": "ingest_form_registration_ingest_form_post",
         "responses": {
           "200": {
@@ -4912,6 +4950,33 @@
           }
         ],
         "summary": "Report",
+        "tags": [
+          "registration"
+        ]
+      }
+    },
+    "/registration/sync-status": {
+      "get": {
+        "description": "How the last Form pull went (timer or button). ``at`` is \"\" before the first.",
+        "operationId": "sync_status_registration_sync_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OrganizerKey": []
+          }
+        ],
+        "summary": "Sync Status",
         "tags": [
           "registration"
         ]

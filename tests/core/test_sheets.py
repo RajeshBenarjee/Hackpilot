@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from typing import Any
 
 import gspread
@@ -176,6 +177,11 @@ class FakeGspreadBook:
         self.tabs[title] = FakeGspreadTab(rows, cols)
         return self.tabs[title]
 
+    def worksheets(self) -> list[SimpleNamespace]:
+        if self.fail:
+            raise gspread.exceptions.GSpreadException("quota exceeded")
+        return [SimpleNamespace(title=t) for t in self.tabs]
+
 
 def test_gspread_spreadsheet_opens_or_creates_tabs() -> None:
     book = FakeGspreadBook()
@@ -184,6 +190,20 @@ def test_gspread_spreadsheet_opens_or_creates_tabs() -> None:
     sheet.worksheet("Participants")
     assert set(book.tabs) == {"Leaders", "Participants"}
     assert book.tabs["Participants"].row_count == 1000
+
+
+def test_titles_list_tabs_fresh_without_creating_any() -> None:
+    book = FakeGspreadBook()
+    sheet = GspreadSpreadsheet(book)
+    assert sheet.titles() == ["Leaders"]
+    book.add_worksheet("Form Responses 1", 10, 5)  # a Form linked after startup
+    assert sheet.titles() == ["Leaders", "Form Responses 1"]
+    assert set(book.tabs) == {"Leaders", "Form Responses 1"}
+    with pytest.raises(RepositoryError, match="Cannot list Sheet tabs"):
+        GspreadSpreadsheet(FakeGspreadBook(fail=True)).titles()
+    memory = InMemorySpreadsheet()
+    memory.worksheet("A")
+    assert memory.titles() == ["A"]
 
 
 def test_gspread_spreadsheet_translates_api_errors() -> None:

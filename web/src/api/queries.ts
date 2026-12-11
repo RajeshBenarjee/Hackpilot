@@ -127,6 +127,15 @@ export function useDataQuality() {
   });
 }
 
+/** How the last Google Form pull went (the server's timer or the button). */
+export function useSyncStatus() {
+  return useQuery({
+    queryKey: ["registration", "sync-status"],
+    queryFn: () => unwrap(api.GET("/registration/sync-status")),
+    refetchInterval: POLL_MS,
+  });
+}
+
 /** Pull new rows from the sign-up form, or clean an uploaded CSV. */
 export function useIngest() {
   const qc = useQueryClient();

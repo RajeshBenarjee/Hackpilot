@@ -17,6 +17,10 @@ class Spreadsheet(ABC):
     def worksheet(self, title: str) -> Worksheet:
         """The tab called ``title``, created empty if it does not exist."""
 
+    @abstractmethod
+    def titles(self) -> list[str]:
+        """Names of the tabs that exist now (asked fresh each call; creates nothing)."""
+
 
 class InMemorySpreadsheet(Spreadsheet):
     """Fake-mode spreadsheet. Every adapter given the same instance shares its tabs."""
@@ -57,3 +61,11 @@ class GspreadSpreadsheet(Spreadsheet):
             except gspread.exceptions.GSpreadException as exc:
                 raise RepositoryError(f"Cannot open Sheet tab {title!r}: {exc}") from exc
         return GspreadWorksheet(tab)
+
+    def titles(self) -> list[str]:
+        import gspread
+
+        try:
+            return [tab.title for tab in self._spreadsheet.worksheets()]
+        except gspread.exceptions.GSpreadException as exc:
+            raise RepositoryError(f"Cannot list Sheet tabs: {exc}") from exc

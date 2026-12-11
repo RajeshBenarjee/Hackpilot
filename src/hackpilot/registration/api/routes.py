@@ -19,10 +19,12 @@ from hackpilot.registration.api.schemas import (
     ReportOut,
     StationArrivals,
     SummaryOut,
+    SyncStatusOut,
     TeamOut,
 )
 from hackpilot.registration.container import RegistrationContainer
 from hackpilot.registration.domain import (
+    FormNotLinkedError,
     Participant,
     RegistrationClosedError,
     Team,
@@ -88,11 +90,27 @@ def team_out(t: Team) -> dict[str, Any]:
 
 @router.post("/ingest-form", response_model=IngestOut)
 def ingest_form(reg: RegistrationDep) -> dict[str, Any]:
-    """Pull new rows from the Google Form response tab and re-clean."""
+    """Pull new rows from the Google Form response tab and re-clean.
+
+    409 when registration is closed or no Form is linked to the Sheet yet."""
     try:
-        return _ingested(reg.registrations.ingest_form())
-    except RegistrationClosedError as exc:
+        return _ingested(reg.form_sync.pull())
+    except (RegistrationClosedError, FormNotLinkedError) as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
+
+
+@router.get("/sync-status", response_model=SyncStatusOut)
+def sync_status(reg: RegistrationDep) -> SyncStatusOut:
+    """How the last Form pull went (timer or button). ``at`` is "" before the first."""
+    s = reg.form_sync.status()
+    return SyncStatusOut(
+        interval_seconds=s.interval_seconds,
+        at=s.at,
+        ok=s.ok,
+        new=s.new,
+        participants=s.participants,
+        error=s.error,
+    )
 
 
 CSV_BODY = {

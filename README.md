@@ -543,6 +543,106 @@ How the data is handled:
 - In live mode set `ORGANIZER_API_KEY`; the dashboard also needs
   `DASHBOARD_ARRIVAL_SECRET`.
 
+## Real registrations: Google Form in live mode
+
+Sign-ups come from a Google Form linked to the Sheet in `GOOGLE_SHEET_ID`. HackPilot
+reads the Form's response tab, cleans the answers into `Participants` and `Teams`, and
+adds team leaders to `Leaders`. It never changes the response tab, and it never creates
+it: Google names the tab when you link the Form.
+
+### 1. The Sheet
+
+- Share it (Editor) with the service account's `client_email` in `creds.json`.
+- **File > Settings > Locale: India.** Form timestamps are then `dd/mm/yyyy`, which is
+  how the cleaner reads dates. With a US locale, 05/12 would be read as 12 May.
+
+### 2. The Form
+
+Use these question titles (case and a trailing `*` don't matter). The cleaner matches
+titles, not order; other questions are kept in the raw rows and otherwise ignored.
+
+| Question title | Type | Needed |
+|---|---|---|
+| Full Name | Short answer | yes |
+| Email Address | Short answer (or the Form's "Collect email addresses") | yes |
+| Phone Number | Short answer, 10-digit Indian mobile or +91… | yes |
+| Team Name | Short answer, the same spelling for the whole team | yes |
+| Role | Multiple choice: `Team Leader`, `Member` (one leader per team) | yes |
+| Consent | Checkbox: `I agree to the data policy` | yes (rows without it are left out) |
+| College | Short answer (matched to `data/catalogs/colleges.csv`) | |
+| City, State | Short answer | |
+| Gender | Multiple choice | |
+| Track | Multiple choice: AI/ML, Web3, HealthTech, FinTech, Sustainability, Open Innovation | |
+| Skills | Short answer, comma-separated | |
+| Need accommodation? | Multiple choice: Yes, No | |
+| Arrival Station | Dropdown: Secunderabad Junction, Hyderabad Deccan (Nampally), Kacheguda, Lingampalli, Charlapalli, MGBS Hyderabad, Jubilee Bus Station | for pickups and calls |
+| Arrival Time | Date and time | for pickups and calls |
+| How did you hear about us? | Multiple choice: Instagram, LinkedIn, Telegram, WhatsApp, Email, Campus, Referral | for promotion stats |
+
+Other accepted titles are listed in `src/hackpilot/registration/domain/fields.py`.
+Then **Responses > Link to Sheets > Select existing spreadsheet** and pick the Sheet.
+The tab is usually `Form Responses 1`; if Google picks another name, set
+`FORM_RESPONSES_TAB` to it.
+
+### 3. Settings in `.env`
+
+```bat
+uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+uv run python scripts/hash_password.py
+```
+
+Put the first output in `SESSION_SECRET` and the second in `ADMIN_PASSWORD_HASH`:
+
+```
+SESSION_SECRET=<48 random characters from the first command>
+ADMIN_EMAIL=<your sign-in email>
+ADMIN_PASSWORD_HASH=<hash from the second command>
+ORGANIZER_API_KEY=<any long random string, for scripts and /docs>
+EVENT_DATE=2026-12-20
+FORM_SYNC_SECONDS=300
+```
+
+- `FORM_SYNC_SECONDS=300` pulls new answers every 5 minutes. Leave it at `0` to pull
+  only with **Pull new sign-ups** on the Registrations page.
+- `NVIDIA_API_KEY` is optional: without it, post text and reports use the built-in
+  templates.
+- More users (coordinators, judges): add rows to the `Users` tab with columns `email`,
+  `name`, `role`, `password_hash`, `station`, `judge_id`.
+
+### 4. Check, then start
+
+Submit one test answer in the Form, then run the read-only check. It prints counts and
+question titles only, never anyone's answers:
+
+```bat
+uv run python scripts/check_live.py
+```
+
+It ends with `ready for MODE=live` or lists what to fix: missing settings, the Sheet
+locale, the Form tab, questions it could not match, and why answers would be left
+out. The check stores nothing, so now **delete the test answer** (Form > Responses, and
+its row in the response tab). Once the server has pulled an answer, `RawRegistrations`
+keeps it until the post-event purge. Then:
+
+```bat
+set MODE=live
+uv run python -m hackpilot
+```
+
+In a second window:
+
+```bat
+cd web
+npm run dev
+```
+
+Open http://localhost:5173 and sign in with `ADMIN_EMAIL`. The Registrations page
+shows when the Form was last read, or why it could not be. Starting in live mode also
+starts the Telegram bot; no leader is called until you start calls.
+
+- Edited Form answers come in as a new row; the same person (by email or phone)
+  keeps their id, and the most complete, then latest, answer wins.
+
 ## Development
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).

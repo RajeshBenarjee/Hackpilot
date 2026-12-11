@@ -244,9 +244,11 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         hackpilot.arrival.start_background()
         hackpilot.promotion.start()
+        hackpilot.registration.start()
         try:
             yield
         finally:
+            hackpilot.registration.close()
             hackpilot.postevent.close()
             hackpilot.promotion.close()
             hackpilot.arrival.close()

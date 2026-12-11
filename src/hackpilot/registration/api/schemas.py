@@ -96,6 +96,15 @@ class SummaryOut(BaseModel):
     action_items: list[ActionItem]
 
 
+class SyncStatusOut(BaseModel):
+    interval_seconds: float  # 0 = no timer; pulls happen only from the button
+    at: str  # when the last pull finished (ISO), "" before the first
+    ok: bool
+    new: int
+    participants: int
+    error: str
+
+
 class IngestOut(BaseModel):
     received: int
     new: int

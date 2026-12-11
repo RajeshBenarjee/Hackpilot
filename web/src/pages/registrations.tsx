@@ -11,6 +11,7 @@ import {
   useLeadersPreview,
   useLeadersSync,
   useParticipants,
+  useSyncStatus,
   useTeams,
 } from "@/api/queries";
 import { type Column, DataTable } from "@/components/data-table";
@@ -374,6 +375,31 @@ function ActionsTab({ q }: { q: Quality }) {
   );
 }
 
+function every(seconds: number): string {
+  return seconds % 60 === 0 ? plural(seconds / 60, "minute") : plural(seconds, "second");
+}
+
+/** One line under the header: when the Form was last read, or why it could not be. */
+function FormSync() {
+  const { data } = useSyncStatus();
+  if (!data) return null;
+  const timer = data.interval_seconds > 0 ? `Checked every ${every(data.interval_seconds)}.` : "Checked when you pull.";
+  if (!data.ok) {
+    return (
+      <p role="alert" className="mb-4 rounded-lg border border-escalated/40 bg-escalated/5 p-3 text-sm">
+        <span className="font-medium text-escalated">The sign-up form could not be read. </span>
+        {data.error} {data.at && <span className="text-muted-foreground">(tried {formatDateTime(data.at)})</span>}
+      </p>
+    );
+  }
+  return (
+    <p className="mb-4 text-sm text-muted-foreground">
+      {data.at ? `Sign-up form last read ${formatDateTime(data.at)}: ${plural(data.new, "new answer")}. ` : "Sign-up form not read yet. "}
+      {timer}
+    </p>
+  );
+}
+
 export function RegistrationsPage() {
   const people = useParticipants();
   const teams = useTeams();
@@ -418,6 +444,7 @@ export function RegistrationsPage() {
         description="Sign-ups after cleaning. Contact details are masked; the raw rows stay in the Sheet until the post-event purge."
         actions={actions}
       />
+      <FormSync />
       {error ? (
         <ErrorState
           error={error}

@@ -20,6 +20,7 @@ from hackpilot.registration.domain.entities import (
     Team,
 )
 from hackpilot.registration.domain.exceptions import (
+    FormNotLinkedError,
     InvalidRulesError,
     RegistrationClosedError,
     RegistrationDomainError,
@@ -35,6 +36,7 @@ __all__ = [
     "CleaningReport",
     "CleaningResult",
     "CleaningRules",
+    "FormNotLinkedError",
     "Gender",
     "InvalidRulesError",
     "RegistrationClosedError",

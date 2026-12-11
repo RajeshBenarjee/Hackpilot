@@ -152,8 +152,11 @@ export function registrationApi(): Record<string, unknown> {
     ],
     "GET /registration/teams": teams,
     "GET /analytics/data-quality": quality,
+    "GET /registration/sync-status": syncStatus,
   };
 }
+
+export const syncStatus: Schemas["SyncStatusOut"] = { interval_seconds: 300, at: "2026-12-01T09:00:00+05:30", ok: true, new: 2, participants: 2, error: "" };
 
 export const roomsPlan: Schemas["RoomsOut"] = {
   approved: true,

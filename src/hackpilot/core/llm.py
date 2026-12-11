@@ -38,6 +38,16 @@ class FakeLLM(LLMPort):
         return f"[fake-llm {digest}] {prompt.strip()[:120]}"
 
 
+class UnconfiguredLLM(LLMPort):
+    """Live mode without a model: every call fails, so callers use their rule-based text."""
+
+    def __init__(self, reason: str) -> None:
+        self.reason = reason
+
+    def complete(self, prompt: str, *, system: str | None = None, max_tokens: int = 512) -> str:
+        raise LLMError(self.reason)
+
+
 class NimLLM(LLMPort):
     """NVIDIA NIM / Nemotron chat completions. The API key never appears in errors."""
 

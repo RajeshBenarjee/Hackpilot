@@ -10,6 +10,7 @@ from hackpilot.core.sheets.leaders_tab import (
     OWNER_COLUMN,
     REGISTRATION_OWNER,
 )
+from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.sheets.worksheet import Worksheet
 from hackpilot.registration.adapters.records import (
@@ -20,7 +21,7 @@ from hackpilot.registration.adapters.records import (
     record_to_team,
     team_to_record,
 )
-from hackpilot.registration.domain import Participant, RawRegistration, Team
+from hackpilot.registration.domain import FormNotLinkedError, Participant, RawRegistration, Team
 from hackpilot.registration.domain.leaders import LeaderRow
 from hackpilot.registration.domain.upload import content_ids
 from hackpilot.registration.ports import (
@@ -106,6 +107,31 @@ class SheetFormSource(FormResponseSource):
             )
             for raw_id, record in zip(content_ids("F", records), records, strict=True)
         ]
+
+
+class LinkedFormSource(FormResponseSource):
+    """Live mode: the response tab of a Google Form linked to the Sheet.
+
+    The tab is looked up on every fetch and never created: if HackPilot made an empty
+    "Form Responses 1" first, linking a Form would name its tab "Form Responses 2".
+    """
+
+    def __init__(self, spreadsheet: Spreadsheet, title: str) -> None:
+        self._spreadsheet = spreadsheet
+        self._title = title
+
+    def fetch(self) -> list[RawRegistration]:
+        titles = self._spreadsheet.titles()
+        if self._title not in titles:
+            others = [t for t in titles if t.lower().startswith("form responses")]
+            hint = (
+                f" The Sheet has {', '.join(repr(t) for t in others)}: "
+                "set FORM_RESPONSES_TAB to that name."
+                if others
+                else " Link the Google Form to this Sheet (Form > Responses > Link to Sheets)."
+            )
+            raise FormNotLinkedError(f"No tab {self._title!r} in the Sheet yet.{hint}")
+        return SheetFormSource(self._spreadsheet.worksheet(self._title)).fetch()
 
 
 class SheetParticipantStore(ParticipantStore):

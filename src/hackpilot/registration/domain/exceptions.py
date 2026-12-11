@@ -8,3 +8,7 @@ class InvalidRulesError(RegistrationDomainError):
 
 class RegistrationClosedError(RegistrationDomainError):
     """Raw registrations were purged after the event; nothing more can be ingested."""
+
+
+class FormNotLinkedError(RegistrationDomainError):
+    """The Google Form response tab does not exist (no Form linked to the Sheet yet)."""
