@@ -2,15 +2,15 @@ from datetime import datetime
 
 import pytest
 
-from tests.fakes import FIXED_NOW, IST, make_leader
-from travel_agent.adapters.sheet_mapper import (
+from hackpilot.arrival.adapters.sheet_mapper import (
     RowParseError,
     leader_to_row,
     parse_datetime,
     row_to_leader,
 )
-from travel_agent.adapters.sheet_schema import SHEET_COLUMNS
-from travel_agent.domain import TravelMode, TravelStatus
+from hackpilot.arrival.adapters.sheet_schema import SHEET_COLUMNS
+from hackpilot.arrival.domain import TravelMode, TravelStatus
+from tests.fakes import FIXED_NOW, IST, make_leader
 
 
 def test_round_trip_is_lossless() -> None:

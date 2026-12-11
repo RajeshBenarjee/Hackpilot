@@ -6,11 +6,11 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.api.app import create_app
+from hackpilot.arrival.container import Container, build_container
+from hackpilot.core.config import CallChannel, Mode, Settings
 from tests.fakes import ManualScheduler, RecordingNotifier, make_leader
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.api.app import create_app
-from travel_agent.config import CallChannel, Mode, Settings
-from travel_agent.container import Container, build_container
 
 ROWS = [f"L{i:03d}" for i in range(1, 8)]  # one per demo scenario
 

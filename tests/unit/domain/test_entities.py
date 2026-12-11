@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from travel_agent.domain import (
+from hackpilot.arrival.domain import (
     CallOutcome,
     CallResult,
     InvalidEntityError,

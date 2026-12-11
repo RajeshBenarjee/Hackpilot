@@ -5,10 +5,10 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from travel_agent.adapters.sheet_mapper import leader_to_row
-from travel_agent.adapters.sheet_schema import SHEET_COLUMNS
-from travel_agent.domain import TeamLeader, TravelMode, TravelStatus
-from travel_agent.ports import Notifier, NotifierError, Scheduler
+from hackpilot.arrival.adapters.sheet_mapper import leader_to_row
+from hackpilot.arrival.adapters.sheet_schema import SHEET_COLUMNS
+from hackpilot.arrival.domain import TeamLeader, TravelMode, TravelStatus
+from hackpilot.arrival.ports import Notifier, NotifierError, Scheduler
 
 IST = ZoneInfo("Asia/Kolkata")
 FIXED_NOW = datetime(2026, 12, 20, 8, 0, tzinfo=IST)
@@ -125,7 +125,7 @@ class FakeTelegramBot:
         self, chat_id: str, text: str, reply_markup: dict[str, Any] | None = None
     ) -> None:
         if self.fail:
-            from travel_agent.adapters.telegram.bot_api import TelegramApiError
+            from hackpilot.core.telegram.bot_api import TelegramApiError
 
             raise TelegramApiError("Telegram returned 403: Forbidden: bot was blocked")
         self.sent.append((chat_id, text, reply_markup))

@@ -8,14 +8,14 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.api.app import create_app
+from hackpilot.arrival.container import build_container
+from hackpilot.arrival.domain import TeamLeader, TravelStatus
+from hackpilot.arrival.ports import CallProvider, RepositoryError
+from hackpilot.core.config import CallChannel, Mode, Settings
 from tests.fakes import ManualScheduler, RecordingNotifier, make_leader
 from tests.vapi_payloads import end_of_call_report
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.api.app import create_app
-from travel_agent.config import CallChannel, Mode, Settings
-from travel_agent.container import build_container
-from travel_agent.domain import TeamLeader, TravelStatus
-from travel_agent.ports import CallProvider, RepositoryError
 
 SECRET = "webhook-secret-xyz"
 AUTH = {"X-Vapi-Secret": SECRET}

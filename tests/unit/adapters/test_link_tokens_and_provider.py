@@ -2,13 +2,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from tests.fakes import FakeTelegramBot, make_leader
-from travel_agent.adapters.in_memory_link_tokens import InMemoryLinkTokenStore
-from travel_agent.adapters.telegram.link_call_provider import (
+from hackpilot.arrival.adapters.in_memory_link_tokens import InMemoryLinkTokenStore
+from hackpilot.arrival.adapters.telegram.link_call_provider import (
     NOT_REGISTERED,
     TelegramLinkCallProvider,
 )
-from travel_agent.ports import CallProviderError, LinkTokenError
+from hackpilot.arrival.ports import CallProviderError, LinkTokenError
+from tests.fakes import FakeTelegramBot, make_leader
 
 
 class Clock:

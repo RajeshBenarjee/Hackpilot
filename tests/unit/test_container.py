@@ -2,18 +2,18 @@ from pathlib import Path
 
 import pytest
 
-from travel_agent.adapters.console_notifier import ConsoleNotifier
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.adapters.telegram_notifier import TelegramNotifier
-from travel_agent.config import Mode, Settings
-from travel_agent.container import (
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.container import (
     build_notifier,
     build_repository,
     build_sheet_repository,
     build_telegram_notifier,
 )
-from travel_agent.data_gen.export import build_sheet_rows, write_sheet_csv
-from travel_agent.ports import NotifierError, RepositoryError
+from hackpilot.arrival.data_gen.export import build_sheet_rows, write_sheet_csv
+from hackpilot.arrival.ports import NotifierError, RepositoryError
+from hackpilot.core.config import Mode, Settings
+from hackpilot.core.console_notifier import ConsoleNotifier
+from hackpilot.core.telegram.notifier import TelegramNotifier
 
 
 def settings(**kwargs: object) -> Settings:

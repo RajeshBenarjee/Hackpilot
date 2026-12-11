@@ -1,6 +1,6 @@
 import pytest
 
-from travel_agent.domain import InvalidPhoneError, to_e164
+from hackpilot.arrival.domain import InvalidPhoneError, to_e164
 
 
 @pytest.mark.parametrize(

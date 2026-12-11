@@ -4,9 +4,9 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from hackpilot.arrival.adapters.vapi.call_provider import VapiCallProvider
+from hackpilot.arrival.ports import CallProviderError
 from tests.fakes import make_leader
-from travel_agent.adapters.vapi.call_provider import VapiCallProvider
-from travel_agent.ports import CallProviderError
 
 KEY = "vapi-private-key-123456"
 

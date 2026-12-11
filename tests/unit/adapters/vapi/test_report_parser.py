@@ -1,12 +1,12 @@
 import pytest
 
-from tests.vapi_payloads import end_of_call_report
-from travel_agent.adapters.vapi.report_parser import (
+from hackpilot.arrival.adapters.vapi.report_parser import (
     ReportParseError,
     VapiReportParser,
     classify_ended_reason,
 )
-from travel_agent.domain import CallOutcome
+from hackpilot.arrival.domain import CallOutcome
+from tests.vapi_payloads import end_of_call_report
 
 parser = VapiReportParser(row_lookup={"call-known": "L009"}.get)
 DATA = {

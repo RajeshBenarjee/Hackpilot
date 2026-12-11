@@ -5,11 +5,11 @@ from dataclasses import replace
 
 import pytest
 
+from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.domain import TeamLeader, TravelStatus
+from hackpilot.arrival.ports import LeaderNotFoundError, StatusRepository
 from tests.fakes import FIXED_NOW, FakeWorksheet, make_leader
-from travel_agent.adapters.google_sheet_repository import GoogleSheetRepository
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.domain import TeamLeader, TravelStatus
-from travel_agent.ports import LeaderNotFoundError, StatusRepository
 
 Factory = Callable[[list[TeamLeader]], StatusRepository]
 

@@ -2,10 +2,10 @@ import logging
 
 import pytest
 
+from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository, _column_letter
+from hackpilot.arrival.adapters.sheet_schema import SHEET_COLUMNS
+from hackpilot.arrival.ports import RepositoryError
 from tests.fakes import FIXED_NOW, FakeWorksheet, make_leader
-from travel_agent.adapters.google_sheet_repository import GoogleSheetRepository, _column_letter
-from travel_agent.adapters.sheet_schema import SHEET_COLUMNS
-from travel_agent.ports import RepositoryError
 
 
 def repo_for(ws: FakeWorksheet) -> GoogleSheetRepository:

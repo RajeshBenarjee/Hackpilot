@@ -1,15 +1,15 @@
 import pytest
 
-from tests.fakes import FakeTelegramBot, make_leader, private_message
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.adapters.telegram.registration_bot import (
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.adapters.telegram.registration_bot import (
     NOT_ON_LIST,
     NOT_OWN_CONTACT,
     SHARE_BUTTON,
     TelegramRegistrationHandler,
     TelegramUpdatePoller,
 )
-from travel_agent.services import LeaderRegistrationService
+from hackpilot.arrival.services import LeaderRegistrationService
+from tests.fakes import FakeTelegramBot, make_leader, private_message
 
 
 @pytest.fixture

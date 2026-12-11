@@ -2,16 +2,16 @@ import threading
 
 import pytest
 
-from tests.fakes import ManualScheduler, make_leader
-from travel_agent.adapters.fake_call_provider import (
+from hackpilot.arrival.adapters.fake_call_provider import (
     DEMO_SCENARIOS,
     FakeCallProvider,
     ScriptedCall,
     demo_scripts,
 )
-from travel_agent.adapters.threading_scheduler import ThreadingScheduler
-from travel_agent.domain import CallOutcome, CallResult
-from travel_agent.ports import CallProviderError, SchedulerError
+from hackpilot.arrival.domain import CallOutcome, CallResult
+from hackpilot.arrival.ports import CallProviderError, SchedulerError
+from hackpilot.core.threading_scheduler import ThreadingScheduler
+from tests.fakes import ManualScheduler, make_leader
 
 
 def test_threading_scheduler_runs_job_once() -> None:

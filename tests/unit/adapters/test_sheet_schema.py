@@ -1,7 +1,7 @@
 from dataclasses import fields
 
-from travel_agent.adapters.sheet_schema import COLUMN_TO_FIELD, SHEET_COLUMNS
-from travel_agent.domain import TeamLeader
+from hackpilot.arrival.adapters.sheet_schema import COLUMN_TO_FIELD, SHEET_COLUMNS
+from hackpilot.arrival.domain import TeamLeader
 
 
 def test_every_team_leader_field_maps_to_exactly_one_column() -> None:

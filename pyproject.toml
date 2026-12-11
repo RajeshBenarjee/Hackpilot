@@ -1,5 +1,5 @@
 [project]
-name = "travel-agent"
+name = "hackpilot"
 version = "0.1.0"
 description = "AI voice agent that confirms team leaders' travel status, updates a Google Sheet and alerts coordinators."
 readme = "README.md"
@@ -30,7 +30,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/travel_agent"]
+packages = ["src/hackpilot"]
 
 [tool.ruff]
 target-version = "py311"
@@ -54,7 +54,7 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=travel_agent.domain --cov=travel_agent.services --cov-report=term-missing --cov-fail-under=80"
+addopts = "--cov=hackpilot.arrival.domain --cov=hackpilot.arrival.services --cov-report=term-missing --cov-fail-under=80"
 
 [tool.coverage.run]
 branch = true

@@ -2,16 +2,16 @@ from dataclasses import replace
 
 import pytest
 
-from tests.fakes import RecordingNotifier, make_leader
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.domain import (
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.domain import (
     Action,
     CallOutcome,
     CallResult,
     EscalationPolicy,
     TravelStatus,
 )
-from travel_agent.services import CallResultHandler
+from hackpilot.arrival.services import CallResultHandler
+from tests.fakes import RecordingNotifier, make_leader
 
 
 @pytest.fixture

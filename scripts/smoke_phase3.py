@@ -9,10 +9,10 @@ Uses the live adapters regardless of MODE. Never writes to the Sheet.
 import argparse
 import sys
 
-from travel_agent.config import load_settings
-from travel_agent.container import build_sheet_repository, build_telegram_notifier
-from travel_agent.logging_setup import configure_logging
-from travel_agent.ports import PortError
+from hackpilot.arrival.container import build_sheet_repository, build_telegram_notifier
+from hackpilot.arrival.ports import PortError
+from hackpilot.core.config import load_settings
+from hackpilot.core.logging_setup import configure_logging
 
 
 def _mask(phone: str) -> str:

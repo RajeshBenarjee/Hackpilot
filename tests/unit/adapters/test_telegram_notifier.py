@@ -5,13 +5,13 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from travel_agent.adapters.telegram.bot_api import (
+from hackpilot.arrival.ports import NotifierError
+from hackpilot.core.telegram.bot_api import (
     MAX_MESSAGE_LENGTH,
     TelegramApiError,
     TelegramBotApi,
 )
-from travel_agent.adapters.telegram_notifier import TelegramNotifier
-from travel_agent.ports import NotifierError
+from hackpilot.core.telegram.notifier import TelegramNotifier
 
 TOKEN = "123456:SUPER-SECRET-TOKEN"
 

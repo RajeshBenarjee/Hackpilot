@@ -1,6 +1,6 @@
 import pytest
 
-from travel_agent.domain import (
+from hackpilot.arrival.domain import (
     Action,
     CallOutcome,
     CallResult,

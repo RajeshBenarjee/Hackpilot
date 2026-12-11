@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from travel_agent.domain import EscalationPolicy, TeamLeader, TravelMode
+from hackpilot.arrival.domain import EscalationPolicy, TeamLeader, TravelMode
 
 IST = ZoneInfo("Asia/Kolkata")
 

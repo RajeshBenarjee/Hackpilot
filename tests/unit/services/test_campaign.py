@@ -2,11 +2,11 @@ from collections.abc import Sequence
 
 import pytest
 
+from hackpilot.arrival.adapters.fake_call_provider import FakeCallProvider, ScriptedCall
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.domain import CallOutcome, CallResult, EscalationPolicy, TravelStatus
+from hackpilot.arrival.services import CallCampaignService, CallResultHandler
 from tests.fakes import ManualScheduler, RecordingNotifier, make_leader
-from travel_agent.adapters.fake_call_provider import FakeCallProvider, ScriptedCall
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.domain import CallOutcome, CallResult, EscalationPolicy, TravelStatus
-from travel_agent.services import CallCampaignService, CallResultHandler
 
 RETRY, TIMEOUT = 300.0, 900.0
 

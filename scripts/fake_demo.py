@@ -10,9 +10,9 @@ delay and prints the final status table.
 import sys
 import time
 
-from travel_agent.config import CallChannel, Mode, load_settings
-from travel_agent.container import build_container
-from travel_agent.logging_setup import configure_logging
+from hackpilot.arrival.container import build_container
+from hackpilot.core.config import CallChannel, Mode, load_settings
+from hackpilot.core.logging_setup import configure_logging
 
 
 def main() -> int:

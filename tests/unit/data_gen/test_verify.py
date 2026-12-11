@@ -2,9 +2,9 @@ from pathlib import Path
 
 import pytest
 
-from travel_agent.adapters.sheet_schema import SHEET_COLUMNS
-from travel_agent.data_gen import verify
-from travel_agent.data_gen.export import build_sheet_rows, write_sheet_csv
+from hackpilot.arrival.adapters.sheet_schema import SHEET_COLUMNS
+from hackpilot.arrival.data_gen import verify
+from hackpilot.arrival.data_gen.export import build_sheet_rows, write_sheet_csv
 
 SEED = [
     {"phone": "09000000001", "group_name": "Group A"},

@@ -23,8 +23,8 @@ from typing import Any
 
 import httpx
 
-from travel_agent.adapters.vapi.report_parser import STRUCTURED_OUTPUT_NAME
-from travel_agent.config import Settings, load_settings
+from hackpilot.arrival.adapters.vapi.report_parser import STRUCTURED_OUTPUT_NAME
+from hackpilot.core.config import Settings, load_settings
 
 VAPI_API = "https://api.vapi.ai"
 WEBHOOK_PATH = "/vapi/webhook"

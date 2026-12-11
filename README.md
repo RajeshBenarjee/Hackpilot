@@ -14,16 +14,26 @@ Telegram Bot API, NVIDIA build.nvidia.com, Cloudflare Tunnel).
 ## Architecture
 
 ```
-src/travel_agent/
-  domain/      pure entities + rules (TeamLeader, CallResult, EscalationPolicy) — no I/O
-  ports/       abstract interfaces (StatusRepository, CallProvider, Notifier,
-               SpeechToText, TextToSpeech, Scheduler) + port-level exceptions
-  adapters/    one class per external system (Google Sheets, Vapi, Telegram, Nemotron…)
-  services/    use cases; depend only on ports
-  api/         thin FastAPI routers
-  data_gen/    NVIDIA Data Designer config for fake Sheet data
-  config.py    Settings (pydantic-settings, secrets as SecretStr)
-  container.py composition root — the only place that knows concrete classes
+src/hackpilot/
+  __main__.py      `python -m hackpilot` — runs the API
+  core/            shared by every feature; never imports a feature
+    config.py        Settings (pydantic-settings, secrets as SecretStr)
+    logging_setup.py JSON logs with secret redaction
+    paths.py         PROJECT_ROOT, derived from the file location
+    ports/           Notifier, Scheduler + base port exceptions
+    sheets/          gspread worksheet wrapper
+    telegram/        Bot API client, console stand-in, TelegramNotifier
+    console_notifier.py, threading_scheduler.py
+    wiring.py        fake/live builders: Telegram bot, notifier, worksheet
+  arrival/         arrival-confirmation feature
+    domain/      pure entities + rules (TeamLeader, CallResult, EscalationPolicy) — no I/O
+    ports/       feature interfaces (StatusRepository, CallProvider, SpeechToText,
+                 TextToSpeech, LinkTokenStore) + re-exported core ports
+    adapters/    Sheet mapping, CSV/in-memory stores, Vapi, Telegram link calls
+    services/    use cases; depend only on ports
+    api/         thin FastAPI routers
+    data_gen/    NVIDIA Data Designer config for fake Sheet data
+    container.py composition root — the only place that knows concrete classes
 ```
 
 ### Escalation rules (`domain/policy.py`)
@@ -50,20 +60,20 @@ team-leader number. Write phones as 10 digits (`9989609980`) or E.164 (`+9199896
 
 ```bash
 uv sync --group datagen                                    # installs Data Designer
-uv run --group datagen python -m travel_agent.data_gen.generate
+uv run --group datagen python -m hackpilot.arrival.data_gen.generate
 ```
 
 This runs `data-designer create` on
-[team_leaders.py](src/travel_agent/data_gen/team_leaders.py) with `--num-records`
+[team_leaders.py](src/hackpilot/arrival/data_gen/team_leaders.py) with `--num-records`
 equal to the seed row count, exports `data/leaders.csv` in the Sheet's column order,
 and verifies it. Run the verifier on its own with
-`uv run python -m travel_agent.data_gen.verify`.
+`uv run python -m hackpilot.arrival.data_gen.verify`.
 
 - Sampler columns only, so no LLM or API key is needed. `leader_name` is a Jinja
   expression over a dropped `person_from_faker` (en_IN) helper column.
 - The seed is read in ORDERED mode, so each number is used exactly once, in order.
 - Sheet layout is defined once in
-  [sheet_schema.py](src/travel_agent/adapters/sheet_schema.py).
+  [sheet_schema.py](src/hackpilot/arrival/adapters/sheet_schema.py).
   `expected_arrival` is `YYYY-MM-DD HH:MM` in IST.
 - The datagen group is not needed for the app or the tests.
 
@@ -133,7 +143,7 @@ Live mode refuses every protected request if the secret is unset.
 
 ```bash
 uv run python scripts/fake_demo.py      # whole flow in ~10 s, alerts printed
-MODE=fake uv run python -m travel_agent # API on http://127.0.0.1:8000
+MODE=fake uv run python -m hackpilot # API on http://127.0.0.1:8000
 ```
 
 Fake calls follow scripted scenarios per row (reached / no answer twice /
@@ -145,7 +155,7 @@ busy then 45 min late / 15 min late / problem / provider error then reached).
    URL in `PUBLIC_BASE_URL`.
 2. `uv run python scripts/configure_vapi_assistant.py` (dry run), then `--apply`.
    Re-run after every tunnel URL change.
-3. `MODE=live uv run python -m travel_agent`
+3. `MODE=live uv run python -m hackpilot`
 4. `curl -X POST -H "X-Vapi-Secret: …" http://localhost:8000/calls/L001`
 
 Notes:
@@ -189,9 +199,9 @@ Vapi **web** call (Web SDK `@vapi-ai/web@3.1.1` via esm.sh) with the same assist
 Live run order: `cloudflared tunnel --url http://localhost:8000` → set `PUBLIC_BASE_URL`
 → `uv run python scripts/add_sheet_columns.py --apply` (once) →
 `uv run python scripts/configure_vapi_assistant.py --apply` → `MODE=live uv run python -m
-travel_agent` → leader sends `/start` to the bot → `POST /calls/<row_id>`.
+hackpilot` → leader sends `/start` to the bot → `POST /calls/<row_id>`.
 
-On Windows PowerShell, set the mode with `$env:MODE="live"; uv run python -m travel_agent`
+On Windows PowerShell, set the mode with `$env:MODE="live"; uv run python -m hackpilot`
 (or put `MODE=live` in `.env`).
 
 ## Development

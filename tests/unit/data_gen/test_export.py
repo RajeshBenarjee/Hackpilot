@@ -2,10 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from travel_agent.adapters.sheet_schema import SHEET_COLUMNS
-from travel_agent.data_gen.exceptions import ExportError
-from travel_agent.data_gen.export import build_sheet_rows, phone_cell, write_sheet_csv
-from travel_agent.data_gen.verify import read_csv
+from hackpilot.arrival.adapters.sheet_schema import SHEET_COLUMNS
+from hackpilot.arrival.data_gen.exceptions import ExportError
+from hackpilot.arrival.data_gen.export import build_sheet_rows, phone_cell, write_sheet_csv
+from hackpilot.arrival.data_gen.verify import read_csv
 
 
 def record(phone: object = 9000000001, **overrides: object) -> dict[str, object]:

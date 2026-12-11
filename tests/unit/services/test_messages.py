@@ -1,8 +1,8 @@
 import pytest
 
+from hackpilot.arrival.domain import CallOutcome, CallResult, EscalationPolicy
+from hackpilot.arrival.services import AlertComposer
 from tests.fakes import make_leader
-from travel_agent.domain import CallOutcome, CallResult, EscalationPolicy
-from travel_agent.services import AlertComposer
 
 composer = AlertComposer()
 policy = EscalationPolicy()

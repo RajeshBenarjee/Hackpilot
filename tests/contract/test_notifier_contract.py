@@ -8,10 +8,10 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
-from travel_agent.adapters.console_notifier import ConsoleNotifier
-from travel_agent.adapters.telegram.bot_api import TelegramBotApi
-from travel_agent.adapters.telegram_notifier import TelegramNotifier
-from travel_agent.ports import Notifier
+from hackpilot.arrival.ports import Notifier
+from hackpilot.core.console_notifier import ConsoleNotifier
+from hackpilot.core.telegram.bot_api import TelegramBotApi
+from hackpilot.core.telegram.notifier import TelegramNotifier
 
 Delivered = list[tuple[str, str]]  # (recipient, text)
 
@@ -86,7 +86,7 @@ def test_console_survives_non_utf8_console() -> None:
 
 
 def test_console_write_failure_is_notifier_error() -> None:
-    from travel_agent.ports import NotifierError
+    from hackpilot.arrival.ports import NotifierError
 
     stream = io.StringIO()
     stream.close()

@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 
+from hackpilot.arrival.adapters.csv_leaders import load_leaders_csv
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.data_gen.export import build_sheet_rows, write_sheet_csv
+from hackpilot.arrival.ports import RepositoryError
 from tests.fakes import make_leader
-from travel_agent.adapters.csv_leaders import load_leaders_csv
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.data_gen.export import build_sheet_rows, write_sheet_csv
-from travel_agent.ports import RepositoryError
 
 
 def test_duplicate_row_ids_rejected() -> None:

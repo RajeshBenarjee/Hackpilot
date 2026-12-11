@@ -4,8 +4,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from travel_agent.config import Settings
-from travel_agent.logging_setup import (
+from hackpilot.core.config import Settings
+from hackpilot.core.logging_setup import (
     REDACTED,
     JsonFormatter,
     RedactingFilter,
@@ -72,7 +72,7 @@ def test_configured_logging_never_prints_token_urls(
     url = f"https://api.telegram.org/bot{SECRET}/sendMessage"
     logging.getLogger("httpx").info("HTTP Request: POST %s", url)  # silenced (WARNING)
     logging.getLogger("uvicorn.access").info("GET /talk/secret-link-token")  # silenced
-    logging.getLogger("travel_agent.x").error("failed calling %s", url)  # redacted
+    logging.getLogger("hackpilot.arrival.x").error("failed calling %s", url)  # redacted
     err = capsys.readouterr().err
     assert SECRET not in err and "secret-link-token" not in err
     assert REDACTED in err

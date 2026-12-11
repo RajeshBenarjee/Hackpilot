@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from travel_agent.config import Mode, Settings, SpeechBackend
-from travel_agent.container import build_policy
+from hackpilot.arrival.container import build_policy
+from hackpilot.core.config import Mode, Settings, SpeechBackend
 
 SECRET = "sk-super-secret-value-123"
 

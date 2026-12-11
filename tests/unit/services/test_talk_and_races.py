@@ -1,19 +1,19 @@
 import pytest
 
-from tests.fakes import FakeTelegramBot, ManualScheduler, RecordingNotifier, make_leader
-from tests.vapi_payloads import end_of_call_report
-from travel_agent.adapters.in_memory_link_tokens import InMemoryLinkTokenStore
-from travel_agent.adapters.in_memory_repository import InMemoryRepository
-from travel_agent.adapters.telegram.link_call_provider import TelegramLinkCallProvider
-from travel_agent.adapters.vapi.report_parser import ReportParseError, VapiReportParser
-from travel_agent.domain import CallOutcome, CallResult, EscalationPolicy, TravelStatus
-from travel_agent.ports import LinkTokenError
-from travel_agent.services import (
+from hackpilot.arrival.adapters.in_memory_link_tokens import InMemoryLinkTokenStore
+from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.adapters.telegram.link_call_provider import TelegramLinkCallProvider
+from hackpilot.arrival.adapters.vapi.report_parser import ReportParseError, VapiReportParser
+from hackpilot.arrival.domain import CallOutcome, CallResult, EscalationPolicy, TravelStatus
+from hackpilot.arrival.ports import LinkTokenError
+from hackpilot.arrival.services import (
     CallCampaignService,
     CallResultHandler,
     TalkSessionService,
     TalkUnavailableError,
 )
+from tests.fakes import FakeTelegramBot, ManualScheduler, RecordingNotifier, make_leader
+from tests.vapi_payloads import end_of_call_report
 
 WINDOW, GRACE = 600.0, 900.0
 

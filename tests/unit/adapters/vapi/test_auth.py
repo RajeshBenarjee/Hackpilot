@@ -1,7 +1,7 @@
 import pytest
 from pydantic import SecretStr
 
-from travel_agent.adapters.vapi.auth import VapiSecretVerifier
+from hackpilot.arrival.adapters.vapi.auth import VapiSecretVerifier
 
 verifier = VapiSecretVerifier(SecretStr("s3cret-value"), allow_unsigned=False)
 
