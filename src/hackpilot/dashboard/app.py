@@ -287,6 +287,37 @@ def judging(client: HackPilotClient) -> None:
         st.bar_chart(judges.set_index("judge_id")["mean"])
 
 
+def post_event(client: HackPilotClient) -> None:
+    left, mid, right = st.columns(3)
+    if left.button("Send certificates + thank-you emails (Proposal)"):
+        left.info(client.send_certificates()["summary"])
+    if mid.button("Remind non-responders (Proposal)"):
+        proposal = client.feedback_reminders()
+        mid.info(proposal["summary"] if proposal else "Nothing to send (or already pending).")
+    if right.button("Purge raw registrations (Proposal)"):
+        right.info(client.propose_purge()["summary"])
+    feedback = client.feedback()
+    st.subheader("Feedback")
+    if not feedback["responses"]:
+        st.caption("No feedback yet.")
+    else:
+        cols = st.columns(4)
+        cols[0].metric("Responses", f"{feedback['responses']}/{feedback['invited']}")
+        cols[1].metric("Avg rating", feedback["average_rating"])
+        cols[2].metric("NPS", feedback["nps"])
+        cols[3].metric("Response rate", f"{feedback['response_rate']:.0%}")
+        st.write(feedback["summary"])
+        st.bar_chart(pd.Series(feedback["tones"], name="responses"))
+        if feedback["themes"]:
+            st.dataframe(pd.DataFrame(feedback["themes"]))
+    st.subheader("Final report")
+    if st.button("Build final report (Markdown + PDF)"):
+        paths = client.build_report()
+        st.success(f"Written: {paths['markdown']} and {paths['pdf']}")
+    with st.expander("Preview"):
+        st.markdown(client.report_markdown())
+
+
 def sidebar(client: HackPilotClient) -> None:
     st.sidebar.header("Data")
     if st.sidebar.button("Pull Google Form responses"):
@@ -326,6 +357,7 @@ def main() -> None:
                 "Promotion",
                 "Logistics",
                 "Judging",
+                "Post-event",
             ]
         )
         with tabs[0]:
@@ -344,6 +376,8 @@ def main() -> None:
             logistics(client)
         with tabs[7]:
             judging(client)
+        with tabs[8]:
+            post_event(client)
     except ApiError as exc:
         st.error(str(exc))
 

@@ -19,6 +19,15 @@ class RawRegistrationStore(ABC):
     def append_raw(self, rows: Sequence[RawRegistration]) -> int:
         """Store rows whose ``raw_id`` is new; return how many were added."""
 
+    @abstractmethod
+    def purge(self, at: str) -> int:
+        """Delete every raw row (privacy, after the event), leaving a marker with ``at``.
+        Returns rows deleted."""
+
+    @abstractmethod
+    def purged_at(self) -> str:
+        """When the store was purged, or "" if it never was."""
+
 
 class FormResponseSource(ABC):
     """Rows of the Google Form response tab."""

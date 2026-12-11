@@ -30,6 +30,7 @@ from hackpilot.core.paths import ARTIFACTS_DIR
 from hackpilot.core.ports import Scheduler
 from hackpilot.core.proposals import ProposalService
 from hackpilot.core.proposals.api import router as proposals_router
+from hackpilot.core.proposals.kinds import PURGE_RAW_REGISTRATIONS
 from hackpilot.core.proposals.sheet import SheetAuditLog, SheetProposalRepository
 from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS, OWNER_COLUMN
 from hackpilot.core.sheets.spreadsheet import Spreadsheet
@@ -43,6 +44,9 @@ from hackpilot.judging.container import JudgingContainer, build_judging
 from hackpilot.logistics.api.routes import router as logistics_router
 from hackpilot.logistics.config import LogisticsSettings
 from hackpilot.logistics.container import LogisticsContainer, build_logistics
+from hackpilot.postevent.api.routes import router as postevent_router
+from hackpilot.postevent.config import PostEventSettings
+from hackpilot.postevent.container import PostEventContainer, build_postevent
 from hackpilot.promotion.api.routes import router as promotion_router
 from hackpilot.promotion.config import PromotionSettings
 from hackpilot.promotion.container import PromotionContainer, build_promotion
@@ -58,6 +62,7 @@ class AppSettings(
     PromotionSettings,
     LogisticsSettings,
     JudgingSettings,
+    PostEventSettings,
     DashboardSettings,
 ):
     """Every feature's settings, read from one ``.env``."""
@@ -78,6 +83,7 @@ class HackPilot:
     promotion: PromotionContainer
     logistics: LogisticsContainer
     judging: JudgingContainer
+    postevent: PostEventContainer
     mailer: Mailer
 
 
@@ -88,6 +94,7 @@ def build_hackpilot(
     events: EventBus | None = None,
     promotion_scheduler: Scheduler | None = None,
     promotion_export_dir: Path | None = None,
+    postevent_scheduler: Scheduler | None = None,
     mailer: Mailer | None = None,
     artifacts_dir: Path | None = None,
     **arrival_overrides: Any,
@@ -114,11 +121,13 @@ def build_hackpilot(
     )
     proposals.register(INVITE_KIND, arrival.invites.execute)
     registration = build_registration(settings, spreadsheet, events=events)
+    proposals.register(PURGE_RAW_REGISTRATIONS, registration.registrations.purge_raw)
+    llm = build_llm(settings)
     promotion = build_promotion(
         settings,
         spreadsheet,
         proposals,
-        build_llm(settings),
+        llm,
         scheduler=promotion_scheduler,
         export_dir=promotion_export_dir,
     )
@@ -142,6 +151,15 @@ def build_hackpilot(
         notifier=arrival.notifier,
         export_dir=artifacts_dir / "judging" if artifacts_dir else None,
     )
+    postevent = build_postevent(
+        settings,
+        spreadsheet,
+        proposals,
+        mailer=mailer,
+        llm=llm,
+        scheduler=postevent_scheduler,
+        export_dir=artifacts_dir / "postevent" if artifacts_dir else None,
+    )
     return HackPilot(
         settings,
         spreadsheet,
@@ -152,6 +170,7 @@ def build_hackpilot(
         promotion,
         logistics,
         judging,
+        postevent,
         mailer,
     )
 
@@ -164,6 +183,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
         try:
             yield
         finally:
+            hackpilot.postevent.close()
             hackpilot.promotion.close()
             hackpilot.arrival.close()
 
@@ -175,6 +195,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
     app.state.promotion = hackpilot.promotion
     app.state.logistics = hackpilot.logistics
     app.state.judging = hackpilot.judging
+    app.state.postevent = hackpilot.postevent
     app.state.organizer_verifier = OrganizerVerifier(
         settings.organizer_api_key, allow_without_key=settings.mode is Mode.FAKE
     )
@@ -188,6 +209,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
         logistics_router,
         judging_router,
         judging_public_router,
+        postevent_router,
         proposals_router,
     ):
         app.include_router(router)

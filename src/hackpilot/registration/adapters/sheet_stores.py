@@ -32,6 +32,8 @@ from hackpilot.registration.ports import (
 )
 
 RAW_META_COLUMNS = ("raw_id", "origin", "received_at")
+# The single row left after a purge (marks registration as closed).
+PURGED_ORIGIN = "purged"
 FORM_TIMESTAMP_COLUMN = "Timestamp"
 
 
@@ -45,6 +47,8 @@ class SheetRawRegistrationStore(RawRegistrationStore):
     def list_raw(self) -> list[RawRegistration]:
         found = []
         for record in self._table.records():
+            if record.get("origin") == PURGED_ORIGIN:
+                continue
             data = {k: v for k, v in record.items() if k not in RAW_META_COLUMNS and v}
             found.append(
                 RawRegistration(
@@ -68,6 +72,20 @@ class SheetRawRegistrationStore(RawRegistrationStore):
                 fresh.append(meta | {k: v for k, v in row.data.items() if k not in meta})
             self._table.append(fresh, new_columns=True)
             return len(fresh)
+
+    def purge(self, at: str) -> int:
+        with self._lock:
+            count = sum(1 for r in self._table.records() if r.get("origin") != PURGED_ORIGIN)
+            self._table.replace_all(
+                [{"raw_id": "PURGED", "origin": PURGED_ORIGIN, "received_at": at}]
+            )
+            return count
+
+    def purged_at(self) -> str:
+        for record in self._table.records():
+            if record.get("origin") == PURGED_ORIGIN:
+                return record.get("received_at", "")
+        return ""
 
 
 class SheetFormSource(FormResponseSource):

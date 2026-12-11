@@ -162,3 +162,33 @@ class HackPilotClient:
     def publish_results(self) -> dict[str, Any]:
         result: dict[str, Any] = self._call("POST", "/judging/results/publish")
         return result
+
+    # post-event
+    def send_certificates(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/postevent/certificates/send")
+        return result
+
+    def feedback(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("GET", "/postevent/feedback")
+        return result
+
+    def feedback_reminders(self) -> dict[str, Any] | None:
+        result: dict[str, Any] | None = self._call("POST", "/postevent/feedback/reminders")
+        return result
+
+    def build_report(self) -> dict[str, str]:
+        result: dict[str, str] = self._call("POST", "/postevent/report")
+        return result
+
+    def report_markdown(self) -> str:
+        try:
+            response = self._client.get("/postevent/report", headers=self._organizer)
+        except httpx.HTTPError as exc:
+            raise ApiError(f"Cannot reach the API: {type(exc).__name__}") from None
+        if response.status_code >= 400:
+            raise ApiError(f"GET /postevent/report -> HTTP {response.status_code}")
+        return response.text
+
+    def propose_purge(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/postevent/purge")
+        return result

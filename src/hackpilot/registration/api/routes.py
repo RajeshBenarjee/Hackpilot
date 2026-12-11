@@ -7,7 +7,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from hackpilot.core.api_auth import OrganizerOnly
 from hackpilot.core.privacy import mask_email, mask_phone
 from hackpilot.registration.container import RegistrationContainer
-from hackpilot.registration.domain import Participant, Team, UploadError
+from hackpilot.registration.domain import (
+    Participant,
+    RegistrationClosedError,
+    Team,
+    UploadError,
+)
 from hackpilot.registration.services import IngestResult
 from hackpilot.registration.services.analytics import report_to_dict
 
@@ -68,7 +73,10 @@ def team_out(t: Team) -> dict[str, Any]:
 @router.post("/ingest-form")
 def ingest_form(reg: RegistrationDep) -> dict[str, Any]:
     """Pull new rows from the Google Form response tab and re-clean."""
-    return _ingested(reg.registrations.ingest_form())
+    try:
+        return _ingested(reg.registrations.ingest_form())
+    except RegistrationClosedError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
 
 
 @router.post("/upload")
@@ -85,6 +93,8 @@ async def upload(request: Request, reg: RegistrationDep) -> dict[str, Any]:
         return _ingested(reg.registrations.ingest_upload(text))
     except UploadError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from None
+    except RegistrationClosedError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
 
 
 @router.get("/report")

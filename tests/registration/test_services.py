@@ -298,3 +298,63 @@ def test_resorted_form_tab_keeps_every_id_and_writes_nothing() -> None:
     assert sorted((p.id, p.email, p.team_id) for p in rig.service.participants()) == before
     assert rig.sync.sync().result.writes == 0
     assert rig.leaders.get_all_values() == leaders_before
+
+
+def test_purge_raw_keeps_participants_and_closes_registration() -> None:
+    from hackpilot.core.sheets.spreadsheet import InMemorySpreadsheet
+    from hackpilot.registration.adapters.sheet_stores import (
+        SheetParticipantStore,
+        SheetRawRegistrationStore,
+    )
+    from hackpilot.registration.domain import RegistrationClosedError
+    from hackpilot.registration.services import RegistrationService
+    from tests.registration.helpers import raw, row
+
+    sheet = InMemorySpreadsheet()
+    raw_store = SheetRawRegistrationStore(sheet.worksheet("Raw"))
+    store = SheetParticipantStore(sheet.worksheet("P"), sheet.worksheet("T"))
+
+    from hackpilot.registration.domain import RawRegistration
+    from hackpilot.registration.ports import FormResponseSource
+
+    class Form(FormResponseSource):
+        def fetch(self) -> list[RawRegistration]:
+            second = row(name="Ravi", email="ravi@example.com", phone="9876500001", role="member")
+            return [raw(row(), "F-1"), raw(second, "F-2")]
+
+    from hackpilot.registration.adapters.catalog_csv import load_catalogs
+    from hackpilot.registration.config import RegistrationSettings
+    from hackpilot.registration.container import cleaning_rules
+
+    settings = RegistrationSettings(_env_file=None)
+    service = RegistrationService(
+        raw_store,
+        Form(),
+        store,
+        load_catalogs(settings.catalog_dir),
+        cleaning_rules(settings),
+    )
+    service.ingest_form()
+    before = len(service.participants())
+    fresh = RegistrationService(
+        raw_store,
+        Form(),
+        store,
+        load_catalogs(settings.catalog_dir),
+        cleaning_rules(settings),
+    )
+    message = fresh.purge_raw({})
+    assert message.startswith("Deleted 2 raw registration rows")
+    assert raw_store.list_raw() == [] and raw_store.purged_at()
+    assert fresh.purge_raw({}).startswith("Already purged at")
+    assert len(fresh.rebuild().participants) == before == len(fresh.participants())
+    with pytest.raises(RegistrationClosedError):
+        fresh.ingest_form()
+    restarted = RegistrationService(
+        raw_store,
+        Form(),
+        store,
+        load_catalogs(settings.catalog_dir),
+        cleaning_rules(settings),
+    )
+    assert restarted.report().participants == before and restarted.report().raw_rows == 0

@@ -2,9 +2,10 @@
 
 import logging
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from hackpilot.core.events import EventPublisher, InMemoryEventBus, RegistrationsUpdated
 from hackpilot.registration.domain import (
@@ -14,6 +15,7 @@ from hackpilot.registration.domain import (
     CleaningRules,
     Participant,
     RawRegistration,
+    RegistrationClosedError,
     Team,
     clean,
 )
@@ -77,7 +79,30 @@ class RegistrationService:
 
     def rebuild(self) -> CleaningResult:
         with self._lock:
+            if self._raw.purged_at():
+                return self._from_store()
             return self._rebuild(new=0)
+
+    def purge_raw(self, payload: Mapping[str, Any] | None = None) -> str:
+        """Proposal executor: delete the raw rows; Participants and Teams stay."""
+        with self._lock:
+            if self._raw.purged_at():
+                return f"Already purged at {self._raw.purged_at()}"
+            if self._last is None:
+                self._last = self._rebuild(new=0).report
+            count = self._raw.purge(self._clock().isoformat())
+        logger.info("Raw registrations purged", extra={"rows": count})
+        return (
+            f"Deleted {count} raw registration rows; Participants and Teams kept. "
+            "Also delete the responses in the Google Form itself."
+        )
+
+    def _from_store(self) -> CleaningResult:
+        participants = tuple(self._store.participants())
+        teams = tuple(self._store.teams())
+        if self._last is None:
+            self._last = CleaningReport(0, len(participants), len(teams), (), (), {}, {}, {})
+        return CleaningResult(participants, teams, self._last)
 
     def report(self) -> CleaningReport:
         """The latest cleaning report (cleans the stored raw rows if none yet)."""
@@ -94,6 +119,10 @@ class RegistrationService:
 
     def _ingest(self, rows: list[RawRegistration]) -> IngestResult:
         with self._lock:
+            if self._raw.purged_at():
+                raise RegistrationClosedError(
+                    "Raw registrations were purged after the event; registration is closed"
+                )
             new = self._raw.append_raw(rows)
             result = self._rebuild(new)
         return IngestResult(received=len(rows), new=new, report=result.report)

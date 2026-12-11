@@ -82,6 +82,7 @@ def fake_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestCl
         promotion_scheduler=ManualScheduler(),
         promotion_export_dir=tmp_path,
         artifacts_dir=tmp_path,
+        postevent_scheduler=ManualScheduler(),
     )
     with TestClient(create_app(hp)) as api:
         fake_httpx = types.SimpleNamespace(Client=lambda **_: api, HTTPError=httpx.HTTPError)
@@ -96,7 +97,7 @@ def test_dashboard_renders_with_data(fake_api: TestClient) -> None:
     at = AppTest.from_file(str(SCRIPT), default_timeout=30).run()
     assert not at.exception
     assert [m.value for m in at.metric][:2] == ["100", "25"]
-    assert len(at.tabs) == 8
+    assert len(at.tabs) == 9
     warnings = [w.value for w in at.warning]
     assert any("Team T007" in w and "no leader" in w for w in warnings)
     assert any("Team T013" in w and "2 leaders" in w for w in warnings)
@@ -158,6 +159,26 @@ def test_dashboard_judging_tab(fake_api: TestClient) -> None:
     (publish,) = [b for b in at.button if b.label.startswith("Publish results")]
     publish.click().run()
     assert any("Winner" in i.value for i in at.info)
+
+
+def test_dashboard_post_event_tab(fake_api: TestClient) -> None:
+    fake_api.post("/registration/ingest-form")
+    at = AppTest.from_file(str(SCRIPT), default_timeout=90).run()
+    assert not at.exception
+    assert any(m.label == "NPS" for m in at.metric)
+    for label in ("Send certificates", "Remind non-responders", "Purge raw"):
+        (button,) = [b for b in at.button if b.label.startswith(label)]
+        button.click().run()
+        assert not at.exception
+    kinds = {p["kind"] for p in fake_api.get("/proposals", params={"status": "PENDING"}).json()}
+    assert kinds >= {
+        "postevent.certificates",
+        "postevent.feedback_reminders",
+        "registration.purge_raw",
+    }
+    (build,) = [b for b in at.button if b.label.startswith("Build final report")]
+    build.click().run()
+    assert any("final_report.pdf" in s.value for s in at.success)
 
 
 def test_dashboard_invite_button_creates_a_proposal(fake_api: TestClient) -> None:

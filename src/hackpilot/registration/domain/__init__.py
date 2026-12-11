@@ -18,7 +18,11 @@ from hackpilot.registration.domain.entities import (
     Role,
     Team,
 )
-from hackpilot.registration.domain.exceptions import InvalidRulesError, RegistrationDomainError
+from hackpilot.registration.domain.exceptions import (
+    InvalidRulesError,
+    RegistrationClosedError,
+    RegistrationDomainError,
+)
 from hackpilot.registration.domain.matching import CanonicalMatcher, match_key
 from hackpilot.registration.domain.upload import UploadError, parse_upload
 
@@ -33,6 +37,7 @@ __all__ = [
     "CleaningRules",
     "Gender",
     "InvalidRulesError",
+    "RegistrationClosedError",
     "IssueCode",
     "Merge",
     "Participant",
