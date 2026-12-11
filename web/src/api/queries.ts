@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Schemas, unwrap } from "./client";
-import { useLive } from "./live";
+import { POLL_MS, useLive } from "./live";
 
 export type Proposal = Schemas["ProposalOut"];
 export type ProposalStatus = Proposal["status"];
@@ -44,12 +44,12 @@ export function useRooms(enabled = true) {
   });
 }
 
+/** Scores arrive without a live event, so judging always polls. */
 export function useJudgingProgress() {
-  const { refetchInterval } = useLive();
   return useQuery({
     queryKey: ["judging", "progress"],
     queryFn: () => unwrap(api.GET("/judging/progress")),
-    refetchInterval,
+    refetchInterval: POLL_MS,
   });
 }
 
@@ -243,5 +243,80 @@ export function usePlan() {
     mutationFn: (what: "rooms" | "pickups"): Promise<ProposalRef> =>
       unwrap(api.POST(what === "rooms" ? "/logistics/rooms/plan" : "/logistics/pickups/plan")),
     onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+// --- Judging --------------------------------------------------------------------
+
+export type Panels = Schemas["PanelsOut"];
+export type Progress = Schemas["ProgressOut"];
+export type Leaderboard = Schemas["LeaderboardOut"];
+export type MyJudging = Schemas["MyJudgingOut"];
+export type Assignment = Schemas["Assignment"];
+export type ScoreIn = Schemas["ScoreIn"];
+
+export function usePanels() {
+  return useQuery({ queryKey: ["judging", "panels"], queryFn: () => unwrap(api.GET("/judging/panels")) });
+}
+
+export function useLeaderboard(track: string) {
+  return useQuery({
+    queryKey: ["judging", "leaderboard", track],
+    queryFn: () => unwrap(api.GET("/judging/leaderboard", { params: { query: track ? { track } : {} } })),
+    refetchInterval: POLL_MS,
+  });
+}
+
+export function usePlanPanels() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/judging/panels/plan")),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+export function usePublishResults() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/judging/results/publish")),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+export function useSimulateJudges() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/judging/simulate")),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["judging"] }),
+  });
+}
+
+/** The signed-in judge's teams. */
+export function useMyJudging() {
+  return useQuery({ queryKey: ["judging", "me"], queryFn: () => unwrap(api.GET("/judging/me")) });
+}
+
+export function useScoreMyTeam() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ teamId, body }: { teamId: string; body: ScoreIn }) =>
+      unwrap(api.POST("/judging/me/scores/{team_id}", { params: { path: { team_id: teamId } }, body })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["judging", "me"] }),
+  });
+}
+
+/** A one-time scoring link (no sign-in): reading it does not use it up. */
+export function useScoreLink(token: string) {
+  return useQuery({
+    queryKey: ["score-link", token],
+    queryFn: () => unwrap(api.GET("/judging/score/{token}/form", { params: { path: { token } } })),
+    retry: false,
+  });
+}
+
+export function useSubmitScoreLink(token: string) {
+  return useMutation({
+    mutationFn: (body: ScoreIn) =>
+      unwrap(api.POST("/judging/score/{token}/submit", { params: { path: { token } }, body })),
   });
 }

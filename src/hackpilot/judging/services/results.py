@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from hackpilot.core.ports import Notifier
-from hackpilot.core.proposals import Proposal, ProposalService
+from hackpilot.core.proposals import Proposal, ProposalService, ProposalStatus
 from hackpilot.judging.domain import CRITERIA, Standing, judge_profiles, standings
 from hackpilot.judging.domain.awards import awards
 from hackpilot.judging.domain.messages import results_summary
@@ -48,6 +48,13 @@ class ResultsService:
 
     def judges(self) -> list[dict[str, Any]]:
         return judge_profiles(self._store.scores())
+
+    def released(self) -> bool:
+        """Results were published (an approved publish proposal ran)."""
+        return any(
+            p.kind == RESULTS_KIND and p.status is ProposalStatus.EXECUTED
+            for p in self._proposals.find()
+        )
 
     def propose(self) -> Proposal:
         rows = awards(self.leaderboard())

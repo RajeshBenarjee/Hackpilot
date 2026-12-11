@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from hackpilot.app import AppSettings, HackPilot, build_hackpilot, create_app
 from hackpilot.arrival.config import CallChannel
+from hackpilot.core.auth.setup import DEMO_PASSWORD
 from hackpilot.core.config import Mode
 from hackpilot.core.mail import OutboxMailer
 from hackpilot.core.sheets.table import SheetTable
@@ -94,12 +95,50 @@ def test_judging_end_to_end(world: tuple[HackPilot, TestClient, OutboxMailer]) -
     ok = client.post(f"/judging/score/{tokens[1]}", json=scores)
     assert ok.json()["total"] == 8.0
 
+    # The web portal's JSON link API: reading the form does not spend the link.
+    form = client.get(f"/judging/score/{tokens[2]}/form").json()
+    assert form["team_name"] and form["room"] and form["criteria"][0] == "innovation"
+    assert client.get(f"/judging/score/{tokens[2]}/form").status_code == 200
+    criteria = {k: int(v) for k, v in scores.items()}
+    body = {"criteria": criteria, "comment": "clear demo"}
+    bad_body = {"criteria": criteria | {"impact": 0}}
+    assert client.post(f"/judging/score/{tokens[2]}/submit", json=bad_body).status_code == 422
+    assert client.post(f"/judging/score/{tokens[2]}/submit", json=body).json()["total"] == 8.0
+    assert client.get(f"/judging/score/{tokens[2]}/form").status_code == 410
+    assert client.post(f"/judging/score/{tokens[2]}/submit", json=body).status_code == 410
+
+    # A signed-in judge sees their teams in slot order and scores each once.
+    signed = {"email": "judge01@example.org", "password": DEMO_PASSWORD}
+    assert client.post("/auth/login", json=signed).status_code == 200
+    mine = client.get("/judging/me").json()
+    assert mine["judge_id"] == "J01" and (mine["score_min"], mine["score_max"]) == (1, 10)
+    starts = [a["start"] for a in mine["assignments"]]
+    assert starts == sorted(starts) and len(starts) >= 8
+    todo = next(a for a in mine["assignments"] if not a["submitted"])
+    origin = {"Origin": "http://localhost:5173"}
+    url = f"/judging/me/scores/{todo['team_id']}"
+    assert client.post(url, json=body, headers=origin).json()["total"] == 8.0
+    again = client.post(url, json=body, headers=origin)
+    assert again.status_code == 409 and "already scored" in again.json()["detail"]
+    other = client.post("/judging/me/scores/NOPE", json=body, headers=origin)
+    assert other.status_code == 409
+    after = {a["team_id"]: a for a in client.get("/judging/me").json()["assignments"]}
+    assert after[todo["team_id"]]["submitted"] and after[todo["team_id"]]["total"] == 8.0
+    assert client.get("/judging/leaderboard").status_code == 403  # judges never see it
+    client.post("/auth/logout")
+    assert client.get("/judging/me").status_code == 401
+
     progress = client.get("/judging/progress").json()
-    assert (progress["expected"], progress["submitted"]) == (100, 2)
-    assert client.post("/judging/simulate").json() == {"submitted": 98}
+    assert (progress["expected"], progress["submitted"]) == (100, 4)
+    assert len(progress["missing"]) == 96
+    assert all(m["judge_name"] and m["team_name"] for m in progress["missing"])
+    names = client.get("/judging/panels").json()["panels"][0]
+    assert len(names["judge_names"]) == 4 and names["slots"][0]["team_name"]
+    assert client.post("/judging/simulate").json() == {"submitted": 96}
     assert client.get("/judging/progress").json()["submitted"] == 100
 
     board = client.get("/judging/leaderboard").json()
+    assert board["released"] is False
     overall = board["overall"]
     assert len(overall) == 25 and overall[0]["rank"] == 1
     assert [s["rank"] for s in overall] == list(range(1, 26))  # no shared rank
@@ -114,6 +153,7 @@ def test_judging_end_to_end(world: tuple[HackPilot, TestClient, OutboxMailer]) -
     publish = client.post("/judging/results/publish").json()
     assert publish["status"] == "PENDING" and "Winner" in publish["summary"]
     assert approve(client, publish["proposal_id"])["status"] == "EXECUTED"
+    assert client.get("/judging/leaderboard").json()["released"] is True
     rows = SheetTable(hp.spreadsheet.worksheet("Leaderboard"), ()).records()
     awards = [r["award"] for r in rows if r["award"]]
     assert "Winner" in awards and any(a.startswith("Best in ") for a in awards)
@@ -126,3 +166,15 @@ def test_simulation_is_refused_in_live_mode(
     hp, client, _ = world
     object.__setattr__(hp.judging, "simulation", None)
     assert client.post("/judging/simulate").status_code == 409
+
+
+def test_score_links_open_the_web_portal_when_it_is_configured(tmp_path: Path) -> None:
+    def link_of(**kw: object) -> str:
+        settings = AppSettings(_env_file=None, mode=Mode.FAKE, **kw)  # type: ignore[arg-type]
+        hp = build_hackpilot(settings, notifier=RecordingNotifier(), artifacts_dir=tmp_path)
+        panels = hp.judging.panels
+        return f"{panels._link_base}{panels._link_path}TOKEN"
+
+    assert link_of() == "http://127.0.0.1:8000/judging/score/TOKEN"
+    portal = link_of(web_base_url="https://judge.example.org")
+    assert portal == "https://judge.example.org/judge/score/TOKEN"

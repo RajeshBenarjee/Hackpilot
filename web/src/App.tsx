@@ -10,6 +10,8 @@ import { ErrorState, Loading } from "@/components/page";
 import { ApprovalsPage } from "@/pages/approvals";
 import { ArrivalsPage } from "@/pages/arrivals";
 import { AuditPage, SettingsPage } from "@/pages/audit";
+import { JudgeHomePage, JudgeLayout, JudgeTeamPage, ScoreLinkPage } from "@/pages/judge";
+import { JudgingPage } from "@/pages/judging";
 import { LoginPage } from "@/pages/login";
 import { LogisticsPage } from "@/pages/logistics";
 import { OverviewPage } from "@/pages/overview";
@@ -39,8 +41,9 @@ function Shell() {
     );
   if (session.error) return <div className="p-10"><ErrorState error={session.error} onRetry={() => void session.refetch()} /></div>;
   if (!session.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (session.data.role === "judge") return <JudgeLayout me={session.data} />;
   return (
-    <LiveProvider enabled={session.data.role !== "judge"}>
+    <LiveProvider enabled>
       <Layout me={session.data} />
     </LiveProvider>
   );
@@ -65,6 +68,7 @@ const admin: Role[] = ["admin"];
 
 export const routes = [
   { path: "/login", element: <LoginPage /> },
+  { path: "/judge/score/:token", element: <ScoreLinkPage /> },
   {
     element: <Shell />,
     children: [
@@ -73,6 +77,9 @@ export const routes = [
       { path: "registrations", element: <Only roles={admin}><RegistrationsPage /></Only> },
       { path: "arrivals", element: <Only roles={["admin", "coordinator"]}><ArrivalsPage /></Only> },
       { path: "logistics", element: <Only roles={["admin", "coordinator"]}><LogisticsPage /></Only> },
+      { path: "judging", element: <Only roles={admin}><JudgingPage /></Only> },
+      { path: "judge", element: <Only roles={["judge"]}><JudgeHomePage /></Only> },
+      { path: "judge/teams/:teamId", element: <Only roles={["judge"]}><JudgeTeamPage /></Only> },
       { path: "audit", element: <Only roles={admin}><AuditPage /></Only> },
       { path: "settings", element: <Only roles={admin}><SettingsPage /></Only> },
       { path: "*", element: <NotFound /> },

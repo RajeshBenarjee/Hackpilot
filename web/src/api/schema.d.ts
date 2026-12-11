@@ -371,6 +371,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/judging/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The signed-in judge's teams, slots and submitted scores */
+        get: operations["my_judging_judging_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/judging/me/scores/{team_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Score one of my teams (once) */
+        post: operations["score_my_team_judging_me_scores__team_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/judging/panels": {
         parameters: {
             query?: never;
@@ -412,7 +446,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Scores submitted per judge */
+        /** Scores submitted per judge, and the ones still missing */
         get: operations["progress_judging_progress_get"];
         put?: never;
         post?: never;
@@ -450,6 +484,40 @@ export interface paths {
         put?: never;
         /** Submit a score (form post or JSON) */
         post: operations["submit_score_judging_score__token__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/judging/score/{token}/form": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a scoring link is for (does not use it up) */
+        get: operations["score_link_form_judging_score__token__form_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/judging/score/{token}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit the score for a one-time link */
+        post: operations["score_link_submit_judging_score__token__submit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1164,6 +1232,27 @@ export interface components {
             /** Start */
             start: string;
         };
+        /** Assignment */
+        Assignment: {
+            /** Criteria */
+            criteria: string[];
+            /** End */
+            end: string | null;
+            /** Room */
+            room: string;
+            /** Start */
+            start: string | null;
+            /** Submitted */
+            submitted: boolean;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Total */
+            total: number | null;
+            /** Track */
+            track: string;
+        };
         /** AuditOut */
         AuditOut: {
             /** Actor */
@@ -1355,6 +1444,17 @@ export interface components {
             received: number;
             report: components["schemas"]["ReportOut"];
         };
+        /** JudgeProfile */
+        JudgeProfile: {
+            /** Judge Id */
+            judge_id: string;
+            /** Mean */
+            mean: number;
+            /** Scored */
+            scored: number;
+            /** Std */
+            std: number;
+        };
         /** JudgeProgress */
         JudgeProgress: {
             /** Expected */
@@ -1394,6 +1494,19 @@ export interface components {
             station: string;
             /** Status */
             status: string;
+        };
+        /** LeaderboardOut */
+        LeaderboardOut: {
+            /** Action Items */
+            action_items: string[];
+            /** Judges */
+            judges: components["schemas"]["JudgeProfile"][];
+            /** Overall */
+            overall: components["schemas"]["StandingOut"][];
+            /** Released */
+            released: boolean;
+            /** Tracks */
+            tracks: string[];
         };
         /** LeadersPreviewOut */
         LeadersPreviewOut: {
@@ -1447,6 +1560,36 @@ export interface components {
             /** Merged */
             merged: string;
         };
+        /** MissingScore */
+        MissingScore: {
+            /** End */
+            end: string | null;
+            /** Judge Id */
+            judge_id: string;
+            /** Judge Name */
+            judge_name: string;
+            /** Overdue */
+            overdue: boolean;
+            /** Room */
+            room: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** MyJudgingOut */
+        MyJudgingOut: {
+            /** Assignments */
+            assignments: components["schemas"]["Assignment"][];
+            /** Judge Id */
+            judge_id: string;
+            /** Name */
+            name: string;
+            /** Score Max */
+            score_max: number;
+            /** Score Min */
+            score_min: number;
+        };
         /** Occupant */
         Occupant: {
             /** Name */
@@ -1455,6 +1598,33 @@ export interface components {
             participant_id: string;
             /** Team Id */
             team_id: string;
+        };
+        /** PanelJudge */
+        PanelJudge: {
+            /** Judge Id */
+            judge_id: string;
+            /** Name */
+            name: string;
+        };
+        /** PanelOut */
+        PanelOut: {
+            /** Judge Names */
+            judge_names: components["schemas"]["PanelJudge"][];
+            /** Judges */
+            judges: string[];
+            /** Room */
+            room: string;
+            /** Slots */
+            slots: components["schemas"]["SlotOut"][];
+        };
+        /** PanelsOut */
+        PanelsOut: {
+            /** Approved */
+            approved: boolean;
+            /** Conflicts Avoided */
+            conflicts_avoided: string[][];
+            /** Panels */
+            panels: components["schemas"]["PanelOut"][];
         };
         /** ParticipantOut */
         ParticipantOut: {
@@ -1510,6 +1680,11 @@ export interface components {
             expected: number;
             /** Judges */
             judges: components["schemas"]["JudgeProgress"][];
+            /**
+             * Missing
+             * @default []
+             */
+            missing: components["schemas"]["MissingScore"][];
             /** Submitted */
             submitted: number;
         };
@@ -1669,6 +1844,52 @@ export interface components {
             /** Unassigned */
             unassigned: components["schemas"]["Unassigned"][];
         };
+        /** ScoreFormOut */
+        ScoreFormOut: {
+            /** Criteria */
+            criteria: string[];
+            /** End */
+            end: string | null;
+            /** Judge */
+            judge: string;
+            /** Room */
+            room: string;
+            /** Score Max */
+            score_max: number;
+            /** Score Min */
+            score_min: number;
+            /** Start */
+            start: string | null;
+            /** Submitted */
+            submitted: boolean;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Total */
+            total: number | null;
+            /** Track */
+            track: string;
+        };
+        /** ScoreIn */
+        ScoreIn: {
+            /**
+             * Comment
+             * @default
+             */
+            comment: string;
+            /** Criteria */
+            criteria: {
+                [key: string]: number;
+            };
+        };
+        /** ScoreOut */
+        ScoreOut: {
+            /** Team Id */
+            team_id: string;
+            /** Total */
+            total: number;
+        };
         /**
          * SettingsOut
          * @description Read-only view for the portal's Settings page (no secrets).
@@ -1702,6 +1923,43 @@ export interface components {
             telegram: boolean;
             /** Web Base Url */
             web_base_url: string;
+        };
+        /** SimulateOut */
+        SimulateOut: {
+            /** Submitted */
+            submitted: number;
+        };
+        /** SlotOut */
+        SlotOut: {
+            /** End */
+            end: string;
+            /** Start */
+            start: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
+        /** StandingOut */
+        StandingOut: {
+            /** Judges */
+            judges: number;
+            /** Rank */
+            rank: number;
+            /** Raw */
+            raw: number;
+            /** Score */
+            score: number;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+            /** Tie Break */
+            tie_break: string;
+            /** Tied */
+            tied: boolean;
+            /** Track */
+            track: string;
         };
         /** StationArrivals */
         StationArrivals: {
@@ -2419,9 +2677,62 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["LeaderboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_judging_judging_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyJudgingOut"];
+                };
+            };
+        };
+    };
+    score_my_team_judging_me_scores__team_id__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                team_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"];
                 };
             };
             /** @description Validation Error */
@@ -2450,9 +2761,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PanelsOut"];
                 };
             };
         };
@@ -2472,9 +2781,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ProposalRefOut"];
                 };
             };
         };
@@ -2514,9 +2821,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ProposalRefOut"];
                 };
             };
         };
@@ -2552,6 +2857,72 @@ export interface operations {
             };
         };
     };
+    score_link_form_judging_score__token__form_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreFormOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    score_link_submit_judging_score__token__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     simulate_judging_simulate_post: {
         parameters: {
             query?: never;
@@ -2567,9 +2938,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: number;
-                    };
+                    "application/json": components["schemas"]["SimulateOut"];
                 };
             };
         };

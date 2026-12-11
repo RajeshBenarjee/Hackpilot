@@ -44,6 +44,7 @@ from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.wiring import build_llm, build_mailer, open_spreadsheet
 from hackpilot.dashboard.config import DashboardSettings
+from hackpilot.judging.api.routes import judge_router as judging_me_router
 from hackpilot.judging.api.routes import public_router as judging_public_router
 from hackpilot.judging.api.routes import router as judging_router
 from hackpilot.judging.config import JudgingSettings
@@ -288,6 +289,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
         logistics_router,
         judging_router,
         judging_public_router,
+        judging_me_router,
         postevent_router,
         proposals_router,
         auth_router,

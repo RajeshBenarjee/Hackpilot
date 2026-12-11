@@ -78,7 +78,9 @@ def build_judging(
         start=settings.judging_start,
         slot_minutes=settings.slot_minutes,
         buffer_minutes=settings.buffer_minutes,
-        link_base=settings.public_base_url or LOCAL_BASE_URL,
+        # With the web portal, judges score in it; otherwise the API's own HTML form.
+        link_base=settings.web_base_url or settings.public_base_url or LOCAL_BASE_URL,
+        link_path="/judge/score/" if settings.web_base_url else "/judging/score/",
         link_ttl_hours=settings.score_link_ttl_hours,
         event_name=settings.event_name,
         export_dir=export,

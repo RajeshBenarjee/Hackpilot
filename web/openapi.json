@@ -70,6 +70,83 @@
         "title": "ArrivalWindow",
         "type": "object"
       },
+      "Assignment": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "boolean"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "track": {
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "track",
+          "room",
+          "start",
+          "end",
+          "submitted",
+          "total",
+          "criteria"
+        ],
+        "title": "Assignment",
+        "type": "object"
+      },
       "AuditOut": {
         "properties": {
           "actor": {
@@ -483,6 +560,34 @@
         "title": "IngestOut",
         "type": "object"
       },
+      "JudgeProfile": {
+        "properties": {
+          "judge_id": {
+            "title": "Judge Id",
+            "type": "string"
+          },
+          "mean": {
+            "title": "Mean",
+            "type": "number"
+          },
+          "scored": {
+            "title": "Scored",
+            "type": "integer"
+          },
+          "std": {
+            "title": "Std",
+            "type": "number"
+          }
+        },
+        "required": [
+          "judge_id",
+          "scored",
+          "mean",
+          "std"
+        ],
+        "title": "JudgeProfile",
+        "type": "object"
+      },
       "JudgeProgress": {
         "properties": {
           "expected": {
@@ -596,6 +701,51 @@
           "registered_with_bot"
         ],
         "title": "LeaderOut",
+        "type": "object"
+      },
+      "LeaderboardOut": {
+        "properties": {
+          "action_items": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Action Items",
+            "type": "array"
+          },
+          "judges": {
+            "items": {
+              "$ref": "#/components/schemas/JudgeProfile"
+            },
+            "title": "Judges",
+            "type": "array"
+          },
+          "overall": {
+            "items": {
+              "$ref": "#/components/schemas/StandingOut"
+            },
+            "title": "Overall",
+            "type": "array"
+          },
+          "released": {
+            "title": "Released",
+            "type": "boolean"
+          },
+          "tracks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tracks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "released",
+          "overall",
+          "action_items",
+          "tracks",
+          "judges"
+        ],
+        "title": "LeaderboardOut",
         "type": "object"
       },
       "LeadersPreviewOut": {
@@ -746,6 +896,92 @@
         "title": "MergeOut",
         "type": "object"
       },
+      "MissingScore": {
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "judge_id": {
+            "title": "Judge Id",
+            "type": "string"
+          },
+          "judge_name": {
+            "title": "Judge Name",
+            "type": "string"
+          },
+          "overdue": {
+            "title": "Overdue",
+            "type": "boolean"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "judge_id",
+          "judge_name",
+          "team_id",
+          "team_name",
+          "room",
+          "end",
+          "overdue"
+        ],
+        "title": "MissingScore",
+        "type": "object"
+      },
+      "MyJudgingOut": {
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/Assignment"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "judge_id": {
+            "title": "Judge Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "score_max": {
+            "title": "Score Max",
+            "type": "integer"
+          },
+          "score_min": {
+            "title": "Score Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "judge_id",
+          "name",
+          "score_min",
+          "score_max",
+          "assignments"
+        ],
+        "title": "MyJudgingOut",
+        "type": "object"
+      },
       "Occupant": {
         "properties": {
           "name": {
@@ -767,6 +1003,93 @@
           "team_id"
         ],
         "title": "Occupant",
+        "type": "object"
+      },
+      "PanelJudge": {
+        "properties": {
+          "judge_id": {
+            "title": "Judge Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "judge_id",
+          "name"
+        ],
+        "title": "PanelJudge",
+        "type": "object"
+      },
+      "PanelOut": {
+        "properties": {
+          "judge_names": {
+            "items": {
+              "$ref": "#/components/schemas/PanelJudge"
+            },
+            "title": "Judge Names",
+            "type": "array"
+          },
+          "judges": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Judges",
+            "type": "array"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "slots": {
+            "items": {
+              "$ref": "#/components/schemas/SlotOut"
+            },
+            "title": "Slots",
+            "type": "array"
+          }
+        },
+        "required": [
+          "room",
+          "judges",
+          "judge_names",
+          "slots"
+        ],
+        "title": "PanelOut",
+        "type": "object"
+      },
+      "PanelsOut": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "conflicts_avoided": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Conflicts Avoided",
+            "type": "array"
+          },
+          "panels": {
+            "items": {
+              "$ref": "#/components/schemas/PanelOut"
+            },
+            "title": "Panels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved",
+          "panels",
+          "conflicts_avoided"
+        ],
+        "title": "PanelsOut",
         "type": "object"
       },
       "ParticipantOut": {
@@ -927,6 +1250,14 @@
               "$ref": "#/components/schemas/JudgeProgress"
             },
             "title": "Judges",
+            "type": "array"
+          },
+          "missing": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MissingScore"
+            },
+            "title": "Missing",
             "type": "array"
           },
           "submitted": {
@@ -1340,6 +1671,138 @@
         "title": "RoomsOut",
         "type": "object"
       },
+      "ScoreFormOut": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Criteria",
+            "type": "array"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "judge": {
+            "title": "Judge",
+            "type": "string"
+          },
+          "room": {
+            "title": "Room",
+            "type": "string"
+          },
+          "score_max": {
+            "title": "Score Max",
+            "type": "integer"
+          },
+          "score_min": {
+            "title": "Score Min",
+            "type": "integer"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "boolean"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "track": {
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "track",
+          "room",
+          "start",
+          "end",
+          "submitted",
+          "total",
+          "criteria",
+          "judge",
+          "score_min",
+          "score_max"
+        ],
+        "title": "ScoreFormOut",
+        "type": "object"
+      },
+      "ScoreIn": {
+        "properties": {
+          "comment": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Comment",
+            "type": "string"
+          },
+          "criteria": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Criteria",
+            "type": "object"
+          }
+        },
+        "required": [
+          "criteria"
+        ],
+        "title": "ScoreIn",
+        "type": "object"
+      },
+      "ScoreOut": {
+        "properties": {
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "team_id",
+          "total"
+        ],
+        "title": "ScoreOut",
+        "type": "object"
+      },
       "SettingsOut": {
         "description": "Read-only view for the portal's Settings page (no secrets).",
         "properties": {
@@ -1420,6 +1883,100 @@
           "web_base_url"
         ],
         "title": "SettingsOut",
+        "type": "object"
+      },
+      "SimulateOut": {
+        "properties": {
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "submitted"
+        ],
+        "title": "SimulateOut",
+        "type": "object"
+      },
+      "SlotOut": {
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "title": "Start",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "start",
+          "end"
+        ],
+        "title": "SlotOut",
+        "type": "object"
+      },
+      "StandingOut": {
+        "properties": {
+          "judges": {
+            "title": "Judges",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "raw": {
+            "title": "Raw",
+            "type": "number"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          },
+          "tie_break": {
+            "title": "Tie Break",
+            "type": "string"
+          },
+          "tied": {
+            "title": "Tied",
+            "type": "boolean"
+          },
+          "track": {
+            "title": "Track",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "team_id",
+          "team_name",
+          "track",
+          "score",
+          "raw",
+          "judges",
+          "tied",
+          "tie_break"
+        ],
+        "title": "StandingOut",
         "type": "object"
       },
       "StationArrivals": {
@@ -2757,9 +3314,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Leaderboard Judging Leaderboard Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/LeaderboardOut"
                 }
               }
             },
@@ -2787,6 +3342,79 @@
         ]
       }
     },
+    "/judging/me": {
+      "get": {
+        "operationId": "my_judging_judging_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyJudgingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The signed-in judge's teams, slots and submitted scores",
+        "tags": [
+          "judging"
+        ]
+      }
+    },
+    "/judging/me/scores/{team_id}": {
+      "post": {
+        "operationId": "score_my_team_judging_me_scores__team_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "team_id",
+            "required": true,
+            "schema": {
+              "title": "Team Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Score one of my teams (once)",
+        "tags": [
+          "judging"
+        ]
+      }
+    },
     "/judging/panels": {
       "get": {
         "operationId": "panels_judging_panels_get",
@@ -2795,9 +3423,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Panels Judging Panels Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PanelsOut"
                 }
               }
             },
@@ -2823,9 +3449,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Plan Panels Judging Panels Plan Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProposalRefOut"
                 }
               }
             },
@@ -2863,7 +3487,7 @@
             "OrganizerKey": []
           }
         ],
-        "summary": "Scores submitted per judge",
+        "summary": "Scores submitted per judge, and the ones still missing",
         "tags": [
           "judging"
         ]
@@ -2877,9 +3501,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Publish Judging Results Publish Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProposalRefOut"
                 }
               }
             },
@@ -2937,6 +3559,100 @@
         ]
       }
     },
+    "/judging/score/{token}/form": {
+      "get": {
+        "operationId": "score_link_form_judging_score__token__form_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreFormOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "What a scoring link is for (does not use it up)",
+        "tags": [
+          "judging"
+        ]
+      }
+    },
+    "/judging/score/{token}/submit": {
+      "post": {
+        "operationId": "score_link_submit_judging_score__token__submit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Submit the score for a one-time link",
+        "tags": [
+          "judging"
+        ]
+      }
+    },
     "/judging/simulate": {
       "post": {
         "operationId": "simulate_judging_simulate_post",
@@ -2945,11 +3661,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "integer"
-                  },
-                  "title": "Response Simulate Judging Simulate Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/SimulateOut"
                 }
               }
             },

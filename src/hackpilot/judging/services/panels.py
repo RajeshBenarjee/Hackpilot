@@ -37,6 +37,7 @@ class PanelService:
         slot_minutes: int,
         buffer_minutes: int,
         link_base: str,
+        link_path: str = "/judging/score/",
         link_ttl_hours: float,
         event_name: str,
         export_dir: Path,
@@ -55,6 +56,7 @@ class PanelService:
         self._slot = slot_minutes
         self._buffer = buffer_minutes
         self._link_base = link_base.rstrip("/")
+        self._link_path = link_path
         self._ttl = timedelta(hours=link_ttl_hours)
         self._event = event_name
         self._export_dir = export_dir
@@ -108,7 +110,7 @@ class PanelService:
                     slot = plan.slot_of(team_id)
                     assert slot is not None
                     name = teams[team_id].name if team_id in teams else team_id
-                    rows.append((slot, name, f"{self._link_base}/judging/score/{token}"))
+                    rows.append((slot, name, f"{self._link_base}{self._link_path}{token}"))
                 judge = judges.get(judge_id)
                 if judge is not None:
                     subject, body = judge_email(judge.name, panel.room, rows, self._event)

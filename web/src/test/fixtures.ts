@@ -74,7 +74,7 @@ export const summary: Schemas["SummaryOut"] = {
 };
 
 export const rooms: Schemas["RoomsOut"] = { approved: false, rooms: [], unassigned: [], guests: 0, beds: 0 };
-export const progress: Schemas["ProgressOut"] = { expected: 0, submitted: 0, judges: [] };
+export const progress: Schemas["ProgressOut"] = { expected: 0, submitted: 0, judges: [], missing: [] };
 
 export function leader(over: Partial<Schemas["LeaderOut"]> = {}): Schemas["LeaderOut"] {
   return {
@@ -198,5 +198,66 @@ export function logisticsApi(): Record<string, unknown> {
         changes: [{ team_id: "T1", team_name: "Byte Ninjas", before: "V2 at 06:30, Kacheguda", after: "V5 at 07:00, Kacheguda" }],
       },
     ],
+  };
+}
+
+export const judge: Schemas["MeOut"] = { email: "judge01@example.org", name: "Dr. Lakshmi Bose", role: "judge", station: "", judge_id: "J01" };
+
+const CRITERIA = ["innovation", "technical", "impact", "presentation"];
+
+export function assignment(over: Partial<Schemas["Assignment"]> = {}): Schemas["Assignment"] {
+  return {
+    team_id: "T1",
+    team_name: "Byte Ninjas",
+    track: "AI/ML",
+    room: "Hall A",
+    start: "2026-12-20T10:00:00+05:30",
+    end: "2026-12-20T10:15:00+05:30",
+    submitted: false,
+    total: null,
+    criteria: CRITERIA,
+    ...over,
+  };
+}
+
+export const panelsPlan: Schemas["PanelsOut"] = {
+  approved: true,
+  conflicts_avoided: [["J02", "T1"]],
+  panels: [
+    {
+      room: "Hall A",
+      judges: ["J01", "J02"],
+      judge_names: [
+        { judge_id: "J01", name: "Dr. Lakshmi Bose" },
+        { judge_id: "J02", name: "Dr. Arjun Kulkarni" },
+      ],
+      slots: [{ team_id: "T1", team_name: "Byte Ninjas", start: "2026-12-20T10:00:00+05:30", end: "2026-12-20T10:15:00+05:30" }],
+    },
+  ],
+};
+
+export function judgingApi(): Record<string, unknown> {
+  return {
+    ...adminApi(),
+    "GET /judging/panels": panelsPlan,
+    "GET /judging/progress": {
+      expected: 2,
+      submitted: 1,
+      judges: [
+        { judge_id: "J01", submitted: 1, expected: 1 },
+        { judge_id: "J02", submitted: 0, expected: 1 },
+      ],
+      missing: [{ judge_id: "J02", judge_name: "Dr. Arjun Kulkarni", team_id: "T1", team_name: "Byte Ninjas", room: "Hall A", end: "2026-12-20T10:15:00+05:30", overdue: true }],
+    },
+    "GET /judging/leaderboard": {
+      released: false,
+      overall: [
+        { rank: 1, team_id: "T1", team_name: "Byte Ninjas", track: "AI/ML", score: 0.812, raw: 8.25, judges: 2, tied: false, tie_break: "" },
+        { rank: 2, team_id: "T2", team_name: "Null Crew", track: "Web3", score: -0.812, raw: 6.5, judges: 2, tied: false, tie_break: "" },
+      ],
+      action_items: [],
+      tracks: ["AI/ML", "Web3"],
+      judges: [{ judge_id: "J01", scored: 2, mean: 7.4, std: 0.9 }],
+    },
   };
 }
