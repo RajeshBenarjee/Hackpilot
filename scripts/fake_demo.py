@@ -10,8 +10,9 @@ delay and prints the final status table.
 import sys
 import time
 
+from hackpilot.arrival.config import CallChannel, load_settings
 from hackpilot.arrival.container import build_container
-from hackpilot.core.config import CallChannel, Mode, load_settings
+from hackpilot.core.config import Mode
 from hackpilot.core.logging_setup import configure_logging
 
 

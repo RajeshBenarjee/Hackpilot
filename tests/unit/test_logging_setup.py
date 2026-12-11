@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from hackpilot.core.config import Settings
+from hackpilot.core.config import CoreSettings
 from hackpilot.core.logging_setup import (
     REDACTED,
     JsonFormatter,
@@ -56,7 +56,7 @@ def test_redacting_filter_scrubs_message_args_and_extras() -> None:
 
 
 def test_secret_values_and_configure(restore_root: None) -> None:
-    settings = Settings(_env_file=None, telegram_bot_token=SECRET, log_level="debug")  # type: ignore[arg-type]
+    settings = CoreSettings(_env_file=None, telegram_bot_token=SECRET, log_level="debug")  # type: ignore[arg-type]
     assert secret_values(settings) == [SECRET]
     configure_logging(settings)
     root = logging.getLogger()
@@ -67,7 +67,7 @@ def test_secret_values_and_configure(restore_root: None) -> None:
 def test_configured_logging_never_prints_token_urls(
     restore_root: None, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    settings = Settings(_env_file=None, telegram_bot_token=SECRET)  # type: ignore[arg-type]
+    settings = CoreSettings(_env_file=None, telegram_bot_token=SECRET)  # type: ignore[arg-type]
     configure_logging(settings)
     url = f"https://api.telegram.org/bot{SECRET}/sendMessage"
     logging.getLogger("httpx").info("HTTP Request: POST %s", url)  # silenced (WARNING)

@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
+from hackpilot.arrival.config import ArrivalSettings
 from hackpilot.arrival.container import (
     build_notifier,
     build_repository,
@@ -11,13 +12,13 @@ from hackpilot.arrival.container import (
 )
 from hackpilot.arrival.data_gen.export import build_sheet_rows, write_sheet_csv
 from hackpilot.arrival.ports import NotifierError, RepositoryError
-from hackpilot.core.config import Mode, Settings
+from hackpilot.core.config import Mode
 from hackpilot.core.console_notifier import ConsoleNotifier
 from hackpilot.core.telegram.notifier import TelegramNotifier
 
 
-def settings(**kwargs: object) -> Settings:
-    return Settings(_env_file=None, **kwargs)  # type: ignore[arg-type]
+def settings(**kwargs: object) -> ArrivalSettings:
+    return ArrivalSettings(_env_file=None, **kwargs)  # type: ignore[arg-type]
 
 
 def test_fake_mode_uses_in_memory_and_console(tmp_path: Path) -> None:

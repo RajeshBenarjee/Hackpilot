@@ -24,7 +24,7 @@ from typing import Any
 import httpx
 
 from hackpilot.arrival.adapters.vapi.report_parser import STRUCTURED_OUTPUT_NAME
-from hackpilot.core.config import Settings, load_settings
+from hackpilot.arrival.config import ArrivalSettings, load_settings
 
 VAPI_API = "https://api.vapi.ai"
 WEBHOOK_PATH = "/vapi/webhook"
@@ -82,7 +82,7 @@ under two sentences. Never invent details. If they are busy, ask only questions 
 and 3, then end the call. If you reach voicemail, end the call without a message."""
 
 
-def _headers(settings: Settings) -> dict[str, str]:
+def _headers(settings: ArrivalSettings) -> dict[str, str]:
     assert settings.vapi_api_key is not None
     return {"Authorization": f"Bearer {settings.vapi_api_key.get_secret_value()}"}
 
@@ -93,7 +93,7 @@ def _check(response: httpx.Response, action: str) -> Any:
     return response.json()
 
 
-def find_structured_output(client: httpx.Client, settings: Settings) -> str | None:
+def find_structured_output(client: httpx.Client, settings: ArrivalSettings) -> str | None:
     data = _check(
         client.get(f"{VAPI_API}/structured-output", headers=_headers(settings)),
         "List structured outputs",
@@ -106,7 +106,7 @@ def find_structured_output(client: httpx.Client, settings: Settings) -> str | No
 
 
 def assistant_patch(
-    settings: Settings, assistant: dict[str, Any], output_id: str
+    settings: ArrivalSettings, assistant: dict[str, Any], output_id: str
 ) -> dict[str, Any]:
     assert settings.vapi_webhook_secret is not None
     server_messages = list(assistant.get("serverMessages") or [])

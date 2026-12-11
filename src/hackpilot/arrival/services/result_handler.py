@@ -6,6 +6,8 @@ from dataclasses import replace
 from hackpilot.arrival.domain import Action, CallResult, Decision, EscalationPolicy, TravelStatus
 from hackpilot.arrival.ports import Notifier, NotifierError, StatusRepository
 from hackpilot.arrival.services.messages import AlertComposer
+from hackpilot.arrival.services.status_events import publish_status_change
+from hackpilot.core.events import EventPublisher, InMemoryEventBus
 
 logger = logging.getLogger(__name__)
 
@@ -24,11 +26,13 @@ class CallResultHandler:
         notifier: Notifier,
         policy: EscalationPolicy,
         composer: AlertComposer | None = None,
+        events: EventPublisher | None = None,
     ) -> None:
         self._repository = repository
         self._notifier = notifier
         self._policy = policy
         self._composer = composer or AlertComposer()
+        self._events = events or InMemoryEventBus()
 
     def handle(self, result: CallResult) -> Decision | None:
         leader = self._repository.get(result.row_id)
@@ -54,6 +58,7 @@ class CallResultHandler:
             notes=result.notes or decision.reason,
         )
         self._repository.update(updated)
+        publish_status_change(self._events, leader, updated)
         logger.info(
             "Call result applied",
             extra={

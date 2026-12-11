@@ -13,7 +13,7 @@ import gspread
 from gspread.utils import ValueInputOption, rowcol_to_a1
 
 from hackpilot.arrival.adapters.sheet_schema import SHEET_COLUMNS
-from hackpilot.core.config import load_settings
+from hackpilot.arrival.config import load_settings
 
 
 def main() -> int:

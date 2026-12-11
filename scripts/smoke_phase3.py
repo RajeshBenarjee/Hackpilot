@@ -9,9 +9,9 @@ Uses the live adapters regardless of MODE. Never writes to the Sheet.
 import argparse
 import sys
 
+from hackpilot.arrival.config import load_settings
 from hackpilot.arrival.container import build_sheet_repository, build_telegram_notifier
 from hackpilot.arrival.ports import PortError
-from hackpilot.core.config import load_settings
 from hackpilot.core.logging_setup import configure_logging
 
 

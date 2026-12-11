@@ -2,14 +2,15 @@ from pathlib import Path
 
 import pytest
 
+from hackpilot.arrival.config import ArrivalSettings, SpeechBackend
 from hackpilot.arrival.container import build_policy
-from hackpilot.core.config import Mode, Settings, SpeechBackend
+from hackpilot.core.config import Mode
 
 SECRET = "sk-super-secret-value-123"
 
 
-def make(**kwargs: object) -> Settings:
-    return Settings(_env_file=None, **kwargs)  # type: ignore[arg-type]
+def make(**kwargs: object) -> ArrivalSettings:
+    return ArrivalSettings(_env_file=None, **kwargs)  # type: ignore[arg-type]
 
 
 def test_defaults_are_fake_mode(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -52,7 +53,7 @@ def test_env_example_lists_every_setting() -> None:
         for line in example.read_text(encoding="utf-8").splitlines()
         if "=" in line and not line.lstrip().startswith("#")
     }
-    assert {name.upper() for name in Settings.model_fields} == keys
+    assert {name.upper() for name in ArrivalSettings.model_fields} == keys
 
 
 def test_build_policy_uses_settings() -> None:
@@ -63,10 +64,10 @@ def test_build_policy_uses_settings() -> None:
 def test_copied_env_example_loads_with_blank_secrets_as_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for name in Settings.model_fields:
+    for name in ArrivalSettings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
     example = Path(__file__).resolve().parents[3] / ".env.example"
-    s = Settings(_env_file=example)
+    s = ArrivalSettings(_env_file=example)
     assert s.mode is Mode.FAKE
     assert s.vapi_api_key is None
     assert s.vapi_webhook_secret is None

@@ -17,7 +17,9 @@ Telegram Bot API, NVIDIA build.nvidia.com, Cloudflare Tunnel).
 src/hackpilot/
   __main__.py      `python -m hackpilot` — runs the API
   core/            shared by every feature; never imports a feature
-    config.py        Settings (pydantic-settings, secrets as SecretStr)
+    config.py        CoreSettings (pydantic-settings, secrets as SecretStr)
+    events.py        domain event bus (sync, in-memory) + shared events
+                     such as LeaderStatusChanged
     logging_setup.py JSON logs with secret redaction
     paths.py         PROJECT_ROOT, derived from the file location
     ports/           Notifier, Scheduler + base port exceptions
@@ -26,15 +28,28 @@ src/hackpilot/
     console_notifier.py, threading_scheduler.py
     wiring.py        fake/live builders: Telegram bot, notifier, worksheet
   arrival/         arrival-confirmation feature
+    config.py    ArrivalSettings(CoreSettings): calling, Vapi, speech knobs
     domain/      pure entities + rules (TeamLeader, CallResult, EscalationPolicy) — no I/O
     ports/       feature interfaces (StatusRepository, CallProvider, SpeechToText,
                  TextToSpeech, LinkTokenStore) + re-exported core ports
     adapters/    Sheet mapping, CSV/in-memory stores, Vapi, Telegram link calls
-    services/    use cases; depend only on ports
+    services/    use cases; depend only on ports; publish LeaderStatusChanged
     api/         thin FastAPI routers
     data_gen/    NVIDIA Data Designer config for fake Sheet data
     container.py composition root — the only place that knows concrete classes
 ```
+
+### Module rules
+
+- `core` imports no feature, and features never import each other. This is enforced by
+  [tests/core/test_import_rules.py](tests/core/test_import_rules.py).
+- New code imports shared pieces from `hackpilot.core` directly. Arrival's re-exports of
+  core ports and builders exist only for its existing code.
+- Features talk through `core.events`: a publisher emits a shared event type defined in
+  `core/events.py`, with plain-value fields, and other features subscribe. Subscriber errors
+  are logged and never reach the publisher.
+- Each feature adds its own `<Feature>Settings(CoreSettings)` in `<feature>/config.py`.
+- Tests for new code go in `tests/<module>/` (for example `tests/core/` or `tests/arrival/`).
 
 ### Escalation rules (`domain/policy.py`)
 
@@ -211,7 +226,8 @@ Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 ```bash
 uv sync                      # create .venv and install deps
 cp .env.example .env         # then fill in values (never commit .env)
-uv run pytest                # tests + coverage (≥ 80% on domain/services enforced)
+uv run pytest                # tests + coverage floors: core ≥ 90%, each feature's
+                             # domain+services ≥ 95% (tests/coverage_gate.py)
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src tests scripts

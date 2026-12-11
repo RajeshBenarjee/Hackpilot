@@ -11,9 +11,10 @@ from pydantic import SecretStr
 
 from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
 from hackpilot.arrival.api.app import create_app
+from hackpilot.arrival.config import ArrivalSettings, CallChannel
 from hackpilot.arrival.container import build_container
 from hackpilot.arrival.domain import TravelStatus
-from hackpilot.core.config import CallChannel, Mode, Settings
+from hackpilot.core.config import Mode
 from tests.fakes import FakeTelegramBot, ManualScheduler, RecordingNotifier, make_leader
 from tests.vapi_payloads import end_of_call_report
 
@@ -24,7 +25,7 @@ WINDOW = 600
 
 class World:
     def __init__(self) -> None:
-        settings = Settings(
+        settings = ArrivalSettings(
             _env_file=None,
             mode=Mode.FAKE,
             call_channel=CallChannel.TELEGRAM_LINK,
@@ -163,7 +164,7 @@ def test_unknown_and_forged_links(world: World, client: TestClient) -> None:
 
 
 def test_session_needs_vapi_web_config(world: World) -> None:
-    settings = Settings(_env_file=None, mode=Mode.FAKE, public_base_url="https://x.example.org")
+    settings = ArrivalSettings(_env_file=None, mode=Mode.FAKE, public_base_url="https://x.example.org")
     container = build_container(
         settings,
         repository=world.repo,

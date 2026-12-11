@@ -20,6 +20,7 @@ from hackpilot.arrival.adapters.vapi.call_provider import VapiCallProvider
 from hackpilot.arrival.adapters.vapi.payload_recorder import PayloadRecorder
 from hackpilot.arrival.adapters.vapi.report_parser import VapiReportParser
 from hackpilot.arrival.adapters.vapi.web_call import VapiWebCallConfig
+from hackpilot.arrival.config import ArrivalSettings, CallChannel
 from hackpilot.arrival.domain import EscalationPolicy
 from hackpilot.arrival.ports import (
     CallProvider,
@@ -35,7 +36,8 @@ from hackpilot.arrival.services import (
     LeaderRegistrationService,
     TalkSessionService,
 )
-from hackpilot.core.config import CallChannel, Mode, Settings
+from hackpilot.core.config import Mode
+from hackpilot.core.events import EventBus, InMemoryEventBus
 from hackpilot.core.paths import PROJECT_ROOT
 from hackpilot.core.telegram.bot_api import TelegramBot
 from hackpilot.core.threading_scheduler import ThreadingScheduler
@@ -51,24 +53,26 @@ FAKE_DATA_PATH = PROJECT_ROOT / "data" / "leaders.csv"
 WEBHOOK_LOG_DIR = PROJECT_ROOT / "artifacts" / "vapi-webhooks"  # git-ignored
 
 
-def build_policy(settings: Settings) -> EscalationPolicy:
+def build_policy(settings: ArrivalSettings) -> EscalationPolicy:
     return EscalationPolicy(
         max_attempts=settings.max_attempts,
         delay_threshold_min=settings.delay_threshold_min,
     )
 
 
-def build_repository(settings: Settings, fake_data: Path = FAKE_DATA_PATH) -> StatusRepository:
+def build_repository(
+    settings: ArrivalSettings, fake_data: Path = FAKE_DATA_PATH
+) -> StatusRepository:
     if settings.mode is Mode.FAKE:
         return InMemoryRepository(load_leaders_csv(fake_data))
     return build_sheet_repository(settings)
 
 
-def build_sheet_repository(settings: Settings) -> GoogleSheetRepository:
+def build_sheet_repository(settings: ArrivalSettings) -> GoogleSheetRepository:
     return GoogleSheetRepository(open_worksheet(settings))
 
 
-def link_base_url(settings: Settings) -> str:
+def link_base_url(settings: ArrivalSettings) -> str:
     """Where talk links point. Live mode needs the real https tunnel URL."""
     url = settings.public_base_url.rstrip("/")
     if settings.mode is Mode.LIVE and (not url.startswith("https://") or "example." in url):
@@ -76,7 +80,7 @@ def link_base_url(settings: Settings) -> str:
     return url or "http://127.0.0.1:8000"
 
 
-def build_vapi_call_provider(settings: Settings) -> VapiCallProvider:
+def build_vapi_call_provider(settings: ArrivalSettings) -> VapiCallProvider:
     if settings.vapi_api_key is None:
         raise CallProviderError("VAPI_API_KEY is not set")
     return VapiCallProvider(
@@ -89,7 +93,7 @@ def build_vapi_call_provider(settings: Settings) -> VapiCallProvider:
 
 @dataclass(frozen=True)
 class Container:
-    settings: Settings
+    settings: ArrivalSettings
     repository: StatusRepository
     notifier: Notifier
     call_provider: CallProvider
@@ -102,6 +106,7 @@ class Container:
     talk_sessions: TalkSessionService
     web_call: VapiWebCallConfig
     poller: TelegramUpdatePoller | None
+    events: EventBus
 
     def start_background(self) -> None:
         if self.poller is not None:
@@ -114,7 +119,7 @@ class Container:
 
 
 def build_container(
-    settings: Settings,
+    settings: ArrivalSettings,
     *,
     repository: StatusRepository | None = None,
     notifier: Notifier | None = None,
@@ -123,6 +128,7 @@ def build_container(
     payload_log_dir: Path | None = None,
     telegram_bot: TelegramBot | None = None,
     link_tokens: LinkTokenStore | None = None,
+    events: EventBus | None = None,
 ) -> Container:
     """Wire the app. Keyword overrides let tests substitute any port."""
     link_channel = settings.call_channel is CallChannel.TELEGRAM_LINK
@@ -150,7 +156,8 @@ def build_container(
         else:
             call_provider = build_vapi_call_provider(settings)
 
-    handler = CallResultHandler(repository, notifier, build_policy(settings))
+    events = events or InMemoryEventBus()
+    handler = CallResultHandler(repository, notifier, build_policy(settings), events=events)
     campaign = CallCampaignService(
         repository=repository,
         call_provider=call_provider,
@@ -164,6 +171,7 @@ def build_container(
             else settings.call_timeout_seconds
         ),
         in_progress_grace_seconds=settings.call_in_progress_grace_seconds,
+        events=events,
     )
     if isinstance(call_provider, FakeCallProvider):
         call_provider.connect(campaign.handle_result)
@@ -192,4 +200,5 @@ def build_container(
             if link_channel and settings.mode is Mode.LIVE and bot is not None
             else None
         ),
+        events=events,
     )

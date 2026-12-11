@@ -3,8 +3,8 @@
 import uvicorn
 
 from hackpilot.arrival.api.app import create_app
+from hackpilot.arrival.config import load_settings
 from hackpilot.arrival.container import build_container
-from hackpilot.core.config import load_settings
 from hackpilot.core.logging_setup import configure_logging
 
 

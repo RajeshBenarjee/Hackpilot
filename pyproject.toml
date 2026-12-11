@@ -54,7 +54,7 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--cov=hackpilot.arrival.domain --cov=hackpilot.arrival.services --cov-report=term-missing --cov-fail-under=80"
+addopts = "--cov=hackpilot --cov-report=term-missing:skip-covered"  # per-package floors: tests/coverage_gate.py
 
 [tool.coverage.run]
 branch = true

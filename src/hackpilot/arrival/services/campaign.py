@@ -12,6 +12,8 @@ from hackpilot.arrival.ports import (
     StatusRepository,
 )
 from hackpilot.arrival.services.result_handler import CallResultHandler
+from hackpilot.arrival.services.status_events import publish_status_change
+from hackpilot.core.events import EventPublisher, InMemoryEventBus
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,7 @@ class CallCampaignService:
         retry_delay_seconds: float,
         call_timeout_seconds: float,
         in_progress_grace_seconds: float = 900,
+        events: EventPublisher | None = None,
     ) -> None:
         self._repository = repository
         self._call_provider = call_provider
@@ -61,6 +64,7 @@ class CallCampaignService:
         self._grace = in_progress_grace_seconds
         self._in_progress: set[str] = set()  # call ids known to have started
         self._deferred: set[str] = set()  # call ids whose watchdog already waited once
+        self._events = events or InMemoryEventBus()
 
     def start(self) -> CampaignReport:
         report = CampaignReport()
@@ -81,6 +85,7 @@ class CallCampaignService:
                 return "skipped"
             calling = leader.start_call()
             self._repository.update(calling)
+        publish_status_change(self._events, leader, calling)
         try:
             call_id = self._call_provider.place_call(calling)
         except CallProviderError as exc:

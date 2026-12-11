@@ -6,7 +6,7 @@ external service in live mode. Feature containers compose these.
 
 import httpx
 
-from hackpilot.core.config import Mode, Settings
+from hackpilot.core.config import CoreSettings, Mode
 from hackpilot.core.console_notifier import ConsoleNotifier
 from hackpilot.core.ports import Notifier, NotifierError, RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
@@ -17,7 +17,7 @@ from hackpilot.core.telegram.notifier import TelegramNotifier
 HTTP_TIMEOUT_SECONDS = 10.0
 
 
-def open_worksheet(settings: Settings) -> GspreadWorksheet:
+def open_worksheet(settings: CoreSettings) -> GspreadWorksheet:
     """Open the configured worksheet tab, translating gspread errors to ``RepositoryError``."""
     import gspread
 
@@ -39,13 +39,13 @@ def open_worksheet(settings: Settings) -> GspreadWorksheet:
     return GspreadWorksheet(worksheet)
 
 
-def build_telegram_bot(settings: Settings) -> TelegramBot:
+def build_telegram_bot(settings: CoreSettings) -> TelegramBot:
     if settings.mode is Mode.FAKE:
         return ConsoleTelegramBot()
     return build_live_telegram_bot(settings)
 
 
-def build_live_telegram_bot(settings: Settings) -> TelegramBotApi:
+def build_live_telegram_bot(settings: CoreSettings) -> TelegramBotApi:
     if settings.telegram_bot_token is None:
         raise NotifierError("TELEGRAM_BOT_TOKEN is not set")
     try:
@@ -56,13 +56,15 @@ def build_live_telegram_bot(settings: Settings) -> TelegramBotApi:
         raise NotifierError(str(exc)) from None
 
 
-def build_notifier(settings: Settings, bot: TelegramBot | None = None) -> Notifier:
+def build_notifier(settings: CoreSettings, bot: TelegramBot | None = None) -> Notifier:
     if settings.mode is Mode.FAKE:
         return ConsoleNotifier()
     return build_telegram_notifier(settings, bot)
 
 
-def build_telegram_notifier(settings: Settings, bot: TelegramBot | None = None) -> TelegramNotifier:
+def build_telegram_notifier(
+    settings: CoreSettings, bot: TelegramBot | None = None
+) -> TelegramNotifier:
     return TelegramNotifier(
         bot=bot or build_live_telegram_bot(settings),
         organizer_chat_id=settings.telegram_organizer_chat_id,

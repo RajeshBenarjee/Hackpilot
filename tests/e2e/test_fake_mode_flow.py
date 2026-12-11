@@ -8,8 +8,9 @@ from fastapi.testclient import TestClient
 
 from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
 from hackpilot.arrival.api.app import create_app
+from hackpilot.arrival.config import ArrivalSettings, CallChannel
 from hackpilot.arrival.container import Container, build_container
-from hackpilot.core.config import CallChannel, Mode, Settings
+from hackpilot.core.config import Mode
 from tests.fakes import ManualScheduler, RecordingNotifier, make_leader
 
 ROWS = [f"L{i:03d}" for i in range(1, 8)]  # one per demo scenario
@@ -17,7 +18,7 @@ ROWS = [f"L{i:03d}" for i in range(1, 8)]  # one per demo scenario
 
 class World:
     def __init__(self) -> None:
-        self.settings = Settings(
+        self.settings = ArrivalSettings(
             _env_file=None,
             mode=Mode.FAKE,
             call_channel=CallChannel.PHONE,  # scripted phone-call simulation

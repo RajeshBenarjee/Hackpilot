@@ -1,7 +1,12 @@
-"""Application settings, read from environment / ``.env``.
+"""Shared settings, read from environment / ``.env``.
+
+``CoreSettings`` holds what every feature needs (mode, logging, Google Sheet,
+Telegram, public URL). Each feature subclasses it with its own fields
+(e.g. ``hackpilot.arrival.config.ArrivalSettings``), so one ``.env`` feeds all
+of them under the same variable names.
 
 Every secret is a ``SecretStr`` so it never appears in reprs or logs.
-There is no module-level settings instance: call :func:`load_settings`.
+There is no module-level settings instance: call a ``load_*`` function.
 """
 
 from enum import StrEnum
@@ -16,17 +21,7 @@ class Mode(StrEnum):
     LIVE = "live"
 
 
-class CallChannel(StrEnum):
-    TELEGRAM_LINK = "telegram_link"  # free: Telegram message with a web-call link
-    PHONE = "phone"  # paid: Vapi outbound PSTN call
-
-
-class SpeechBackend(StrEnum):
-    NEMOTRON = "nemotron"
-    VAPI = "vapi"
-
-
-class Settings(BaseSettings):
+class CoreSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
     )
@@ -34,30 +29,8 @@ class Settings(BaseSettings):
     mode: Mode = Mode.FAKE
     log_level: str = "INFO"
 
-    max_attempts: int = Field(default=2, ge=1)
-    delay_threshold_min: int = Field(default=30, ge=1)
-    retry_delay_seconds: float = Field(default=300, ge=0)
-    # A call with no end-of-call report after this long is treated as FAILED.
-    call_timeout_seconds: float = Field(default=900, gt=0)
-    # Fake mode only: delay before a scripted call result is "delivered".
-    fake_call_delay_seconds: float = Field(default=2, ge=0)
-
+    # Public https URL of this server (tunnel), used for links and webhooks.
     public_base_url: str = ""
-
-    vapi_api_key: SecretStr | None = None
-    vapi_assistant_id: str = ""
-    vapi_phone_number_id: str = ""
-    vapi_webhook_secret: SecretStr | None = None
-    # Public (client-side) key for the Vapi Web SDK on the /talk page.
-    vapi_public_key: str = ""
-
-    call_channel: CallChannel = CallChannel.TELEGRAM_LINK
-    # telegram_link channel: talk links expire after this long (single conversation each).
-    talk_link_ttl_seconds: float = Field(default=1800, gt=0)
-    # telegram_link channel: no completed call this long after a link -> reminder / escalation.
-    link_response_timeout_seconds: float = Field(default=600, gt=0)
-    # Extra time granted once when a call is in progress at the response deadline.
-    call_in_progress_grace_seconds: float = Field(default=900, gt=0)
 
     google_sheet_id: str = ""
     google_creds_path: Path = Path("creds.json")
@@ -75,9 +48,6 @@ class Settings(BaseSettings):
             return {str(k): str(v) for k, v in value.items()}
         return value
 
-    nvidia_api_key: SecretStr | None = None
-    speech_backend: SpeechBackend = SpeechBackend.NEMOTRON
 
-
-def load_settings() -> Settings:
-    return Settings()
+def load_core_settings() -> CoreSettings:
+    return CoreSettings()

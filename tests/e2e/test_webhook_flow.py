@@ -10,10 +10,11 @@ from pydantic import SecretStr
 
 from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
 from hackpilot.arrival.api.app import create_app
+from hackpilot.arrival.config import ArrivalSettings, CallChannel
 from hackpilot.arrival.container import build_container
 from hackpilot.arrival.domain import TeamLeader, TravelStatus
 from hackpilot.arrival.ports import CallProvider, RepositoryError
-from hackpilot.core.config import CallChannel, Mode, Settings
+from hackpilot.core.config import Mode
 from tests.fakes import ManualScheduler, RecordingNotifier, make_leader
 from tests.vapi_payloads import end_of_call_report
 
@@ -34,7 +35,7 @@ class StubVapi(CallProvider):
 class Env:
     def __init__(self, log_dir: Path) -> None:
         self.log_dir = log_dir
-        settings = Settings(
+        settings = ArrivalSettings(
             _env_file=None,
             mode=Mode.LIVE,
             call_channel=CallChannel.PHONE,

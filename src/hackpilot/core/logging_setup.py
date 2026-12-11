@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import SecretStr
 
-from hackpilot.core.config import Settings
+from hackpilot.core.config import CoreSettings
 
 REDACTED = "***"
 _STANDARD_ATTRS = set(vars(logging.makeLogRecord({}))) | {"message", "asctime"}
@@ -59,7 +59,7 @@ class RedactingFilter(logging.Filter):
         return True
 
 
-def secret_values(settings: Settings) -> list[str]:
+def secret_values(settings: CoreSettings) -> list[str]:
     return [
         value.get_secret_value()
         for value in vars(settings).values()
@@ -67,7 +67,7 @@ def secret_values(settings: Settings) -> list[str]:
     ]
 
 
-def configure_logging(settings: Settings) -> None:
+def configure_logging(settings: CoreSettings) -> None:
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(JsonFormatter())
     handler.addFilter(RedactingFilter(secret_values(settings)))
