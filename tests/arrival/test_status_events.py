@@ -78,9 +78,7 @@ def run_fake_campaign(bus: InMemoryEventBus) -> dict[str, str]:
     rows = [f"L{i:03d}" for i in range(1, 8)]
     repo = InMemoryRepository([make_leader(r) for r in rows])
     scheduler = ManualScheduler()
-    settings = ArrivalSettings(
-        _env_file=None, mode=Mode.FAKE, call_channel=CallChannel.PHONE
-    )
+    settings = ArrivalSettings(_env_file=None, mode=Mode.FAKE, call_channel=CallChannel.PHONE)
     container = build_container(
         settings,
         repository=repo,

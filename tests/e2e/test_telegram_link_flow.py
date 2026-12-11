@@ -164,7 +164,9 @@ def test_unknown_and_forged_links(world: World, client: TestClient) -> None:
 
 
 def test_session_needs_vapi_web_config(world: World) -> None:
-    settings = ArrivalSettings(_env_file=None, mode=Mode.FAKE, public_base_url="https://x.example.org")
+    settings = ArrivalSettings(
+        _env_file=None, mode=Mode.FAKE, public_base_url="https://x.example.org"
+    )
     container = build_container(
         settings,
         repository=world.repo,
