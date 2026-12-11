@@ -97,7 +97,7 @@ def test_dashboard_renders_with_data(fake_api: TestClient) -> None:
     at = AppTest.from_file(str(SCRIPT), default_timeout=30).run()
     assert not at.exception
     assert [m.value for m in at.metric][:2] == ["100", "25"]
-    assert len(at.tabs) == 9
+    assert len(at.tabs) == 10
     warnings = [w.value for w in at.warning]
     assert any("Team T007" in w and "no leader" in w for w in warnings)
     assert any("Team T013" in w and "2 leaders" in w for w in warnings)
@@ -179,6 +179,32 @@ def test_dashboard_post_event_tab(fake_api: TestClient) -> None:
     (build,) = [b for b in at.button if b.label.startswith("Build final report")]
     build.click().run()
     assert any("final_report.pdf" in s.value for s in at.success)
+
+
+def test_dashboard_lifecycle_tab_runs_every_step_with_manual_approvals(
+    fake_api: TestClient,
+) -> None:
+    at = AppTest.from_file(str(SCRIPT), default_timeout=120).run()
+    for key in (
+        "ingest",
+        "rooms",
+        "pickups",
+        "calls",
+        "panels",
+        "simulate",
+        "publish",
+        "certificates",
+        "report",
+        "purge",
+    ):
+        at.button(key=f"life-{key}").click().run()
+        assert not at.exception, key
+        for p in fake_api.get("/proposals", params={"status": "PENDING"}).json():
+            fake_api.post(f"/proposals/{p['id']}/approve", json={"by": "t"})
+    at.run()
+    done = [m.value for m in at.markdown if "_done_" in m.value]
+    assert len(done) == 6  # every proposal-backed step
+    assert fake_api.post("/registration/ingest-form").status_code == 409  # purged
 
 
 def test_dashboard_invite_button_creates_a_proposal(fake_api: TestClient) -> None:

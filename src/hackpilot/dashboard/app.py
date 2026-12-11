@@ -318,6 +318,50 @@ def post_event(client: HackPilotClient) -> None:
         st.markdown(client.report_markdown())
 
 
+# (label, proposal kind that marks it done or "", action)
+LIFECYCLE: list[tuple[str, str, str]] = [
+    ("1. Pull registrations from the form", "", "ingest"),
+    ("2. Plan rooms", "logistics.room_plan", "rooms"),
+    ("3. Plan station pickups", "logistics.pickup_plan", "pickups"),
+    ("4. Start arrival calls (delays re-plan pickups)", "", "calls"),
+    ("5. Plan judging panels", "judging.panels", "panels"),
+    ("6. Simulate judges (fake mode)", "", "simulate"),
+    ("7. Publish results", "judging.publish_results", "publish"),
+    ("8. Send certificates and thank-you emails", "postevent.certificates", "certificates"),
+    ("9. Build the final report", "", "report"),
+    ("10. Purge raw registrations", "registration.purge_raw", "purge"),
+]
+
+
+def lifecycle(client: HackPilotClient) -> None:
+    st.caption(
+        "Run the event step by step. Steps that create a Proposal wait for your approval in "
+        "the Proposals tab (unless AUTO_APPROVE=true). The same run, fully automatic: "
+        "uv run python -m hackpilot.demo"
+    )
+    proposals = client.proposals()
+    executed = {p["kind"] for p in proposals if p["status"] == "EXECUTED"}
+    waiting = {p["kind"] for p in proposals if p["status"] == "PENDING"}
+    actions: dict[str, Any] = {
+        "ingest": lambda: f"{client.ingest_form()['new']} new rows",
+        "rooms": lambda: client.plan_rooms()["summary"],
+        "pickups": lambda: client.plan_pickups()["summary"],
+        "calls": lambda: f"{len(client.start_calls()['started'])} calls started",
+        "panels": lambda: client.plan_panels()["summary"],
+        "simulate": lambda: f"{client.simulate_judges()['submitted']} scores submitted",
+        "publish": lambda: client.publish_results()["summary"],
+        "certificates": lambda: client.send_certificates()["summary"],
+        "report": lambda: client.build_report()["pdf"],
+        "purge": lambda: client.propose_purge()["summary"],
+    }
+    for label, kind, key in LIFECYCLE:
+        state = "done" if kind in executed else "waiting for approval" if kind in waiting else ""
+        left, right = st.columns([3, 1])
+        left.markdown(f"**{label}**" + (f"  ·  _{state}_" if state else ""))
+        if right.button("Run", key=f"life-{key}"):
+            st.info(f"{label}: {actions[key]()}")
+
+
 def sidebar(client: HackPilotClient) -> None:
     st.sidebar.header("Data")
     if st.sidebar.button("Pull Google Form responses"):
@@ -358,6 +402,7 @@ def main() -> None:
                 "Logistics",
                 "Judging",
                 "Post-event",
+                "Lifecycle",
             ]
         )
         with tabs[0]:
@@ -378,6 +423,8 @@ def main() -> None:
             judging(client)
         with tabs[8]:
             post_event(client)
+        with tabs[9]:
+            lifecycle(client)
     except ApiError as exc:
         st.error(str(exc))
 

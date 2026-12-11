@@ -61,13 +61,14 @@ class PickupService:
         self._time_limit = time_limit_seconds
         self._lock = threading.Lock()
 
-    def solve(self) -> PickupPlan:
+    def solve(self, previous: PickupPlan | None = None) -> PickupPlan:
         return plan_pickups(
             self._data.arrivals(),
             self._data.vehicles(),
             window_minutes=self._window,
             turnaround_minutes=self._turnaround,
             time_limit_seconds=self._time_limit,
+            previous=previous,
         )
 
     def propose(self) -> Proposal:
@@ -120,7 +121,7 @@ class PickupService:
             current = self._store.load_pickups()
             if current is None:
                 return None  # nothing approved yet; the first plan will include the delay
-            new = self.solve()
+            new = self.solve(previous=current)
             teams = [a.team_id for a in self._data.arrivals()]
             changes = diff_plans(current, new, teams)
             if not changes:

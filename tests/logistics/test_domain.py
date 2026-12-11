@@ -175,3 +175,17 @@ def test_solver_raises_when_infeasible() -> None:
     model.add(x == 0)
     with pytest.raises(NoPlanError, match="INFEASIBLE"):
         solve(model, 1.0)
+
+
+def test_replanning_keeps_unaffected_teams_on_their_vehicle() -> None:
+    vehicles = [Vehicle("V1", "car", 4), Vehicle("V2", "car", 4), Vehicle("V3", "car", 4)]
+    arrivals = [
+        TeamArrival("T1", "One", "Kacheguda", at(9, 5), 4),
+        TeamArrival("T2", "Two", "Nampally", at(9, 10), 4),
+        TeamArrival("T3", "Three", "MGBS", at(12, 0), 4),
+    ]
+    first = plan_pickups(arrivals, vehicles)
+    delayed = [*arrivals[:2], TeamArrival("T3", "Three", "MGBS", at(12, 0), 4, delay_minutes=45)]
+    second = plan_pickups(delayed, vehicles, previous=first)
+    changes = diff_plans(first, second, ["T1", "T2", "T3"])
+    assert [c.team_id for c in changes] == ["T3"]

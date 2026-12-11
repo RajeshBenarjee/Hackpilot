@@ -25,6 +25,7 @@ from hackpilot.logistics.domain.entities import (
 from hackpilot.logistics.domain.solver import solve
 
 UNSERVED_PERSON = 100_000
+KEEP = 1_000  # re-planning: keeping a team's previous vehicle beats saving a trip
 TRIP = 100
 
 
@@ -47,7 +48,10 @@ def plan_pickups(
     window_minutes: int = 30,
     turnaround_minutes: int = 90,
     time_limit_seconds: float = 10.0,
+    previous: PickupPlan | None = None,
 ) -> PickupPlan:
+    """With ``previous`` (re-planning), teams keep their vehicle and pickup time
+    unless the new arrival times make that impossible, so only affected teams change."""
     vehicles = sorted(vehicles, key=lambda v: v.vehicle_id)
     unserved: list[Unassigned] = []
     teams: list[TeamArrival] = []
@@ -99,9 +103,18 @@ def plan_pickups(
             if keys[hi][1] - at < gap:
                 for vi in range(len(vehicles)):
                     model.add(use[gi, vi] + use[hi, vi] <= 1)
+    kept = []
+    if previous is not None:
+        group_of = {ti: gi for gi, key in enumerate(keys) for ti in groups[key]}
+        for (ti, vi), var in ride.items():
+            trip = previous.trip_of(teams[ti].team_id)
+            same_time = trip is not None and trip.pickup_at == keys[group_of[ti]][1]
+            if same_time and trip is not None and trip.vehicle_id == vehicles[vi].vehicle_id:
+                kept.append(var)
     model.minimize(
         sum(UNSERVED_PERSON * teams[ti].people * var for ti, var in left.items())
         + sum((TRIP + vehicles[vi].capacity) * var for (_, vi), var in use.items())
+        - KEEP * sum(kept)
     )
     solver = solve(model, time_limit_seconds)
 

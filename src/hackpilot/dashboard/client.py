@@ -116,6 +116,10 @@ class HackPilotClient:
         result: list[dict[str, Any]] = self._call("GET", "/status", arrival=True)
         return result
 
+    def start_calls(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/start-calls", arrival=True)
+        return result
+
     # logistics
     def plan_rooms(self) -> dict[str, Any]:
         result: dict[str, Any] = self._call("POST", "/logistics/rooms/plan")
