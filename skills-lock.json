@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "data-designer": {
+      "commit": "626c9593352f068759a77201ac3f3ea8c31a8098",
+      "computedHash": "749726d8d5fa6ac9707e53496b74b564cdaa34329a585bdc662ac2651ad35ef8",
+      "skillPath": "skills/data-designer/SKILL.md",
+      "source": "NVIDIA/skills",
+      "sourceType": "github"
+    },
+    "nemotron-speech": {
+      "commit": "626c9593352f068759a77201ac3f3ea8c31a8098",
+      "computedHash": "d9e343778425b42c476ab5766f90d2d9e42f2ad577012abb62509b63fadf6336",
+      "skillPath": "skills/nemotron-speech/SKILL.md",
+      "source": "NVIDIA/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

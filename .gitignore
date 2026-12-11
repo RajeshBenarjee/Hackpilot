@@ -1,0 +1,31 @@
+# Secrets — never commit
+.env
+creds.json
+*.creds.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Data Designer run artifacts
+artifacts/
+
+# Local tool binaries
+tools/

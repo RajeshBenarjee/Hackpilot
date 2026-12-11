@@ -1,0 +1,4 @@
+row_id,leader_name,phone,group_name,mode,station,expected_arrival,coordinator,status,reached,attempts,eta,delay_minutes,notes,last_updated,leader_chat_id
+L001,Jivika Bal,9989609980,Group A,train,Mumbai CSMT,2026-12-20 07:34,Priya Sharma,PENDING,no,0,,,,,
+L002,Kavya Thakkar,9391673220,Group B,train,Secunderabad Junction,2026-12-20 11:07,Priya Sharma,PENDING,no,0,,,,,
+L003,Jiya Sha,9398313710,Group C,train,KSR Bengaluru City,2026-12-20 05:11,Priya Sharma,PENDING,no,0,,,,,
