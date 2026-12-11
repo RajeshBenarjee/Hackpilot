@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from rapidfuzz import fuzz, process
 
-from hackpilot.registration.domain.entities import CatalogEntry
+from hackpilot.core.catalog import CatalogEntry
 
 _NON_WORD = re.compile(r"[^\w]+")
 _INITIALISM = re.compile(r"\b(?:\w\.){2,}\w?\.?")  # C.B.I.T / B.I.T.S.
@@ -76,7 +76,8 @@ class CanonicalMatcher:
 
     1. Abbreviations are expanded word by word (``univ`` -> ``university``, from
        ``data/catalogs/abbreviations.csv``) in the input and in every catalog
-       spelling; then an exact name/alias match wins.
+       spelling; then an exact name/alias match wins, also with spaces ignored
+       ("IIT-H" -> alias "IITH").
     2. Otherwise rapidfuzz ``token_sort_ratio`` (word order ignored, typos
        tolerated) must reach ``threshold`` (0-100), **and** the distinctive words
        must agree too: "Stanford University" is not "Osmania University", and
@@ -107,6 +108,16 @@ class CanonicalMatcher:
                 if key:
                     self._by_key.setdefault(key, entry)
         self._keys = list(self._by_key)
+        # Spaces removed: "IIT-H" (key "iit h") finds the alias "IITH". Only unambiguous
+        # compact spellings are kept.
+        compact: dict[str, set[str]] = {}
+        for key, entry in self._by_key.items():
+            compact.setdefault(key.replace(" ", ""), set()).add(entry.name)
+        self._by_compact = {
+            c: next(e for k, e in self._by_key.items() if k.replace(" ", "") == c)
+            for c, names in compact.items()
+            if len(names) == 1
+        }
 
     def key(self, text: str) -> str:
         """``match_key`` with initialisms joined (C.B.I.T -> cbit) and abbreviations expanded."""
@@ -119,6 +130,8 @@ class CanonicalMatcher:
             return None
         if key in self._by_key:
             return Match(self._by_key[key], 100.0, exact=True)
+        if (entry := self._by_compact.get(key.replace(" ", ""))) is not None:
+            return Match(entry, 100.0, exact=True)
         if not self._fuzzy or not self._keys:
             return None
         candidates = process.extract(

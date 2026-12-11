@@ -18,6 +18,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
+from hackpilot.core.matching import CanonicalMatcher, match_key
 from hackpilot.core.phone import normalize_phone
 from hackpilot.core.privacy import mask_email, mask_phone
 from hackpilot.registration.domain.entities import (
@@ -38,7 +39,6 @@ from hackpilot.registration.domain.entities import (
 )
 from hackpilot.registration.domain.fields import canonical_fields
 from hackpilot.registration.domain.leaders import leader_rows
-from hackpilot.registration.domain.matching import CanonicalMatcher, match_key
 from hackpilot.registration.domain.normalize import (
     collapse,
     normalize_email,

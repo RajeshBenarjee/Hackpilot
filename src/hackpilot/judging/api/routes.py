@@ -10,6 +10,7 @@ from hackpilot.core.proposals import Proposal
 from hackpilot.judging.api.score_page import message, score_form
 from hackpilot.judging.container import JudgingContainer
 from hackpilot.judging.domain import InvalidScoreError, NoPanelPlanError, Standing
+from hackpilot.judging.domain.scoring import tie_action_items
 from hackpilot.judging.services import LinkError
 
 router = APIRouter(prefix="/judging", tags=["judging"], dependencies=[OrganizerOnly])
@@ -46,6 +47,7 @@ def standing_out(s: Standing) -> dict[str, Any]:
         "raw": s.raw,
         "judges": s.judges,
         "tied": s.tied,
+        "tie_break": s.tie_break,
     }
 
 
@@ -54,7 +56,7 @@ def plan_panels(judging: JudgingDep) -> dict[str, Any]:
     try:
         return proposal_out(judging.panels.propose())
     except NoPanelPlanError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
 @router.get("/panels", summary="The approved panels and schedule")
@@ -96,10 +98,12 @@ def simulate(judging: JudgingDep) -> dict[str, int]:
     return {"submitted": judging.simulation.run()}
 
 
-@router.get("/leaderboard", summary="Live standings (normalised per judge; ties shared)")
+@router.get("/leaderboard", summary="Live standings (normalised per judge, tie-broken)")
 def leaderboard(judging: JudgingDep, track: str | None = None) -> dict[str, Any]:
+    rows = judging.results.leaderboard(track)
     return {
-        "overall": [standing_out(s) for s in judging.results.leaderboard(track)],
+        "overall": [standing_out(s) for s in rows],
+        "action_items": tie_action_items(rows),
         "tracks": judging.results.tracks(),
         "judges": judging.results.judges(),
     }
@@ -134,7 +138,7 @@ async def submit_score(token: str, request: Request) -> HTMLResponse | JSONRespo
         return HTMLResponse(message("Link not usable", str(exc)), status.HTTP_410_GONE)
     except InvalidScoreError as exc:
         if is_json:
-            return JSONResponse({"detail": str(exc)}, status.HTTP_422_UNPROCESSABLE_ENTITY)
+            return JSONResponse({"detail": str(exc)}, status.HTTP_422_UNPROCESSABLE_CONTENT)
         return HTMLResponse(message("Please check the score", str(exc)), 422)
     if is_json:
         return JSONResponse({"team_id": score.team_id, "total": score.total})

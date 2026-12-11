@@ -5,8 +5,8 @@ from pathlib import Path
 
 from pydantic import Field
 
+from hackpilot.core.catalog import CATALOG_DIR
 from hackpilot.core.config import CoreSettings
-from hackpilot.core.paths import PROJECT_ROOT
 
 
 class RegistrationSettings(CoreSettings):
@@ -24,6 +24,6 @@ class RegistrationSettings(CoreSettings):
     # Date used for time-only arrival answers such as "9:30 AM".
     event_date: date | None = None
     # Canonical lists: colleges.csv, cities.csv, states.csv, stations.csv, tracks.csv, skills.csv
-    catalog_dir: Path = PROJECT_ROOT / "data" / "catalogs"
+    catalog_dir: Path = CATALOG_DIR
     # Re-sync team leaders into the Leaders tab after every ingest.
     auto_sync_leaders: bool = True

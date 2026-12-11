@@ -37,7 +37,7 @@ def plan_rooms(logistics: LogisticsDep) -> dict[str, Any]:
     try:
         return proposal_out(logistics.rooms.propose())
     except NoPlanError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
 @router.get("/rooms", summary="The approved room plan (by room)")
@@ -83,7 +83,7 @@ def plan_pickups(logistics: LogisticsDep) -> dict[str, Any]:
     try:
         return proposal_out(logistics.pickups.propose())
     except NoPlanError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from None
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
 @router.get("/pickups", summary="The approved pickup plan")

@@ -3,8 +3,10 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from hackpilot.core.catalog import load_abbreviations, load_entries
 from hackpilot.core.config import Mode
 from hackpilot.core.mail import Mailer
+from hackpilot.core.matching import CanonicalMatcher
 from hackpilot.core.ports import Notifier
 from hackpilot.core.proposals import ProposalService
 from hackpilot.core.sheets.csv_seed import seed_tab_from_csv
@@ -15,6 +17,7 @@ from hackpilot.judging.adapters.sheet_store import (
     SheetSimulationData,
 )
 from hackpilot.judging.config import JudgingSettings
+from hackpilot.judging.domain import CollegeNames
 from hackpilot.judging.services import (
     PANELS_KIND,
     RESULTS_KIND,
@@ -80,9 +83,23 @@ def build_judging(
         event_name=settings.event_name,
         export_dir=export,
         time_limit_seconds=settings.judging_time_limit_seconds,
+        colleges=CollegeNames(
+            CanonicalMatcher(
+                load_entries(settings.catalog_dir / "colleges.csv"),
+                settings.fuzzy_match_threshold,
+                abbreviations=load_abbreviations(settings.catalog_dir / "abbreviations.csv"),
+            )
+        ),
     )
     scoring = ScoringService(store, data)
-    results = ResultsService(data, store, proposals, notifier, export_dir=export)
+    results = ResultsService(
+        data,
+        store,
+        proposals,
+        notifier,
+        export_dir=export,
+        main_criterion=settings.judging_main_criterion,
+    )
     simulation = (
         SimulationService(
             store,

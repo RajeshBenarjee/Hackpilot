@@ -2,9 +2,11 @@
 
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 
+from hackpilot.core.catalog import CATALOG_DIR
 from hackpilot.core.config import CoreSettings
 from hackpilot.core.paths import ARTIFACTS_DIR, SYNTHETIC_DIR
 
@@ -33,3 +35,12 @@ class JudgingSettings(CoreSettings):
     # CP-SAT deterministic time units (about 2-3 s of wall-clock each).
     judging_time_limit_seconds: float = Field(default=4.0, gt=0)
     score_link_ttl_hours: float = Field(default=24, gt=0)
+    # First tie-break for equal normalised scores (then judge agreement, then the
+    # earlier submission). One of: innovation, technical, impact, presentation.
+    judging_main_criterion: Literal["innovation", "technical", "impact", "presentation"] = (
+        "innovation"
+    )
+    # Conflict of interest: colleges are matched like registration does (same catalog,
+    # same FUZZY_MATCH_THRESHOLD), so "IIT-H" counts as "IIT Hyderabad".
+    catalog_dir: Path = CATALOG_DIR
+    fuzzy_match_threshold: int = Field(default=85, ge=0, le=100)

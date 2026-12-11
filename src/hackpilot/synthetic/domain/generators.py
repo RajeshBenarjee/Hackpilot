@@ -138,16 +138,28 @@ def rooms(people: Sequence[Person], female_shortfall: int = 3) -> list[dict[str,
     return found
 
 
+# How a judge might type their own college: judging must still see the conflict.
+_INFORMAL = {
+    "IIT Hyderabad": "IIT-H",
+    "PES University": "PES Univ",
+    "College of Engineering Pune": "College of Engg Pune",
+}
+
+
 def judges(teams: Sequence[TeamInfo]) -> list[dict[str, str]]:
     """12 judges, two tracks each (every track covered by 4); J01-J03 sit at the three
-    colleges with the most teams (conflict of interest). ``max_teams`` is 10 except
-    J04 and J09 (8): judging three rooms of <= 9 teams stays feasible."""
+    colleges with the most teams (conflict of interest), written informally where we
+    know a variant ("IIT-H"). ``max_teams`` is 10 except J04 and J09 (8): judging three
+    rooms of <= 9 teams stays feasible."""
     rng = random.Random(SEED + 20)
     top = [c for c, _ in Counter(t.college for t in teams if t.college).most_common(3)]
     found = []
     for n in range(1, 13):
         expertise = (TRACKS[(n - 1) % 6], TRACKS[(n + 2) % 6])
-        college = top[n - 1] if n <= len(top) else _OTHER_COLLEGES[(n - 1) % len(_OTHER_COLLEGES)]
+        if n <= len(top):
+            college = _INFORMAL.get(top[n - 1], top[n - 1])
+        else:
+            college = _OTHER_COLLEGES[(n - 1) % len(_OTHER_COLLEGES)]
         found.append(
             {
                 "judge_id": f"J{n:02d}",
@@ -174,51 +186,81 @@ def judge_styles() -> list[dict[str, str]]:
             "judge_id": f"J{n:02d}",
             "style": styles.get(f"J{n:02d}", ("neutral", 0.0))[0],
             "bias": f"{styles.get(f'J{n:02d}', ('neutral', 0.0))[1]:.1f}",
-            "noise": "0.5",
+            "noise": "1.0",
         }
         for n in range(1, 13)
     ]
 
 
 def team_strengths(teams: Sequence[TeamInfo]) -> list[dict[str, str]]:
-    """True quality 4.0-9.0 per team. The first two teams of the largest track get the
-    same strength (7.5): simulated judges score by strength, not by team, so the pair
-    ties whenever they share a room (judging keeps a track together where it can)."""
+    """True quality 4.0-9.0 per team. Simulated judges add their own bias and per-team
+    noise, so even teams of equal strength rarely tie (exact ties are covered by the
+    judging tests)."""
     rng = random.Random(SEED + 30)
     ordered = sorted(teams, key=lambda t: t.team_id)
-    biggest = Counter(t.track for t in ordered).most_common(1)[0][0] if ordered else ""
-    tied = {t.team_id for t in ordered if t.track == biggest}
-    tied = set(sorted(tied)[:2])
-    rows = []
-    for team in ordered:
-        strength = round(rng.uniform(4.0, 9.0), 1)
-        if team.team_id in tied:
-            strength = 7.5
-        rows.append({"team_id": team.team_id, "strength": f"{strength:.1f}"})
-    return rows
+    return [
+        {"team_id": team.team_id, "strength": f"{round(rng.uniform(4.0, 9.0), 1):.1f}"}
+        for team in ordered
+    ]
 
 
-SCENARIOS = (
-    ("reached", 0, ""),
+# Share of leaders per outcome, like a real arrival day: most on time, some a little
+# late (< 30 min: DELAYED), a few escalated to a human (>= 30 min late, no answer).
+# Every scenario (also "problem") is exercised directly in the arrival tests.
+SCENARIO_MIX = (("on_time", 0.70), ("delayed", 0.20), ("escalated", 0.10))
+# The first on-time leader also hits one provider error (the call is retried).
+_ON_TIME = (("reached", 0, ""), ("on_time", 0, ""))
+_PROVIDER_ERROR = ("provider_error_then_reached", 0, "")
+_DELAYED = (
     ("delayed_short", 15, "Train running 15 min late"),
-    ("on_time", 0, ""),
+    ("delayed_short", 20, "Stuck in traffic near Secunderabad"),
+    ("delayed_short", 10, "Bus a little behind schedule"),
+    ("delayed_short", 25, "Train held at the outer signal"),
+)
+_ESCALATED = (
     ("delayed_long", 45, "Bus broke down near Kurnool"),
-    ("reached", 0, ""),
-    ("problem", 0, "Lost luggage at the station, needs help"),
     ("no_answer", 0, ""),
-    ("provider_error_then_reached", 0, ""),
+    ("problem", 0, "Lost luggage at the station, needs help"),
 )
 
 
+def mix_counts(total: int, mix: Sequence[tuple[str, float]] = SCENARIO_MIX) -> dict[str, int]:
+    """Largest-remainder rounding: counts per outcome that add up to ``total``."""
+    exact = {name: total * share for name, share in mix}
+    counts = {name: int(value) for name, value in exact.items()}
+    by_remainder = sorted(mix, key=lambda m: (-(exact[m[0]] - counts[m[0]]), m[0]))
+    for name, _ in by_remainder[: total - sum(counts.values())]:
+        counts[name] += 1
+    return counts
+
+
 def arrival_scenarios(team_ids: Sequence[str]) -> list[dict[str, str]]:
-    """One scripted call outcome per team (cycled), so every case occurs."""
-    rows = []
-    for index, team_id in enumerate(sorted(team_ids)):
-        scenario, delay, notes = SCENARIOS[index % len(SCENARIOS)]
-        rows.append(
-            {"team_id": team_id, "scenario": scenario, "delay_minutes": str(delay), "notes": notes}
-        )
-    return rows
+    """One scripted call outcome per team, in the ``SCENARIO_MIX`` proportions
+    (23 teams: 16 on time incl. one provider error, 5 delayed, 2 escalated), assigned
+    to teams by a seeded shuffle."""
+    ordered = sorted(team_ids)
+    shuffled = ordered[:]
+    random.Random(SEED + 50).shuffle(shuffled)
+    variants = {"on_time": _ON_TIME, "delayed": _DELAYED, "escalated": _ESCALATED}
+    chosen: dict[str, tuple[str, int, str]] = {}
+    position = 0
+    for outcome, count in mix_counts(len(ordered)).items():
+        options = variants[outcome]
+        for index in range(count):
+            first_on_time = outcome == "on_time" and index == 0
+            chosen[shuffled[position]] = (
+                _PROVIDER_ERROR if first_on_time else options[index % len(options)]
+            )
+            position += 1
+    return [
+        {
+            "team_id": team_id,
+            "scenario": chosen[team_id][0],
+            "delay_minutes": str(chosen[team_id][1]),
+            "notes": chosen[team_id][2],
+        }
+        for team_id in ordered
+    ]
 
 
 def coordinators(stations: Sequence[str]) -> list[dict[str, str]]:

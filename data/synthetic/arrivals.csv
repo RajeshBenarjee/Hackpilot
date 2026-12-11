@@ -1,24 +1,24 @@
 team_id,scenario,delay_minutes,notes
-T001,reached,0,
-T002,delayed_short,15,Train running 15 min late
-T003,on_time,0,
-T004,delayed_long,45,Bus broke down near Kurnool
+T001,on_time,0,
+T002,reached,0,
+T003,delayed_short,15,Train running 15 min late
+T004,provider_error_then_reached,0,
 T005,reached,0,
-T006,problem,0,"Lost luggage at the station, needs help"
+T006,on_time,0,
 T008,no_answer,0,
-T009,provider_error_then_reached,0,
-T010,reached,0,
-T011,delayed_short,15,Train running 15 min late
-T012,on_time,0,
-T014,delayed_long,45,Bus broke down near Kurnool
-T015,reached,0,
-T016,problem,0,"Lost luggage at the station, needs help"
-T017,no_answer,0,
-T018,provider_error_then_reached,0,
-T019,reached,0,
-T020,delayed_short,15,Train running 15 min late
-T021,on_time,0,
-T022,delayed_long,45,Bus broke down near Kurnool
-T023,reached,0,
-T024,problem,0,"Lost luggage at the station, needs help"
-T025,no_answer,0,
+T009,reached,0,
+T010,delayed_short,10,Bus a little behind schedule
+T011,reached,0,
+T012,delayed_short,20,Stuck in traffic near Secunderabad
+T014,on_time,0,
+T015,on_time,0,
+T016,reached,0,
+T017,on_time,0,
+T018,on_time,0,
+T019,delayed_long,45,Bus broke down near Kurnool
+T020,on_time,0,
+T021,reached,0,
+T022,delayed_short,25,Train held at the outer signal
+T023,on_time,0,
+T024,delayed_short,15,Train running 15 min late
+T025,reached,0,

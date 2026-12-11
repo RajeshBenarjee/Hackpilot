@@ -94,7 +94,7 @@ def test_rooms_pickups_and_delay_replan(world: World, client: TestClient) -> Non
         row["coordinator"] for row in client.get("/status").json() if row["row_id"] in scheduled
     )
 
-    # Arrival calls: the 45-minute delays move teams to a later pickup -> re-plan proposal.
+    # Arrival calls: delays move teams to a later pickup -> re-plan proposal.
     before = {t["team_id"]: trip["pickup_at"] for trip in pickups["trips"] for t in trip["teams"]}
     world.notifier.coordinator.clear()
     client.post("/start-calls")
@@ -102,7 +102,7 @@ def test_rooms_pickups_and_delay_replan(world: World, client: TestClient) -> Non
     world.scheduler.advance(300)  # retries
     world.scheduler.advance(2)
     delays = {a["team_id"]: a["delay_minutes"] for a in client.get("/logistics/arrivals").json()}
-    assert sorted(set(delays.values())) == [0, 15, 45]
+    assert sorted(set(delays.values())) == [0, 10, 15, 20, 25, 45]
     pending = [
         p
         for p in client.get("/proposals", params={"status": "PENDING"}).json()

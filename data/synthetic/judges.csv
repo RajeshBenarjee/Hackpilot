@@ -1,7 +1,7 @@
 judge_id,name,email,college,expertise_tracks,max_teams
-J01,Dr. Lakshmi Bose,judge01@example.org,PES University,AI/ML; FinTech,10
-J02,Dr. Pooja Menon,judge02@example.org,IIT Hyderabad,Web3; Sustainability,10
-J03,Dr. Karthik Reddy,judge03@example.org,College of Engineering Pune,HealthTech; Open Innovation,10
+J01,Dr. Lakshmi Bose,judge01@example.org,PES Univ,AI/ML; FinTech,10
+J02,Dr. Pooja Menon,judge02@example.org,IIT-H,Web3; Sustainability,10
+J03,Dr. Karthik Reddy,judge03@example.org,College of Engg Pune,HealthTech; Open Innovation,10
 J04,Dr. Arjun Kulkarni,judge04@example.org,IIT Delhi,FinTech; AI/ML,8
 J05,Dr. Vikram Nair,judge05@example.org,BITS Pilani Goa Campus,Sustainability; Web3,10
 J06,Dr. Isha Gupta,judge06@example.org,Manipal Institute of Technology,Open Innovation; HealthTech,10

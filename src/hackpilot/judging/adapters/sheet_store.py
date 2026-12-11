@@ -181,7 +181,16 @@ class SheetJudgingStore(JudgingStore):
             if not r.get("judge_id"):
                 continue
             criteria = {name: _int(r.get(name, ""), 0) for name in CRITERIA if r.get(name)}
-            found.append(Score(r["judge_id"], r.get("team_id", ""), criteria, r.get("comment", "")))
+            at = r.get("submitted_at", "")
+            found.append(
+                Score(
+                    r["judge_id"],
+                    r.get("team_id", ""),
+                    criteria,
+                    r.get("comment", ""),
+                    datetime.fromisoformat(at) if at else None,
+                )
+            )
         return found
 
     def save_leaderboard(self, rows: list[tuple[Standing, str]]) -> None:
@@ -193,10 +202,11 @@ class SheetJudgingStore(JudgingStore):
                     "team_id": s.team_id,
                     "team_name": s.team_name,
                     "track": s.track,
-                    "score": f"{s.normalized:.3f}",
+                    "score": repr(s.normalized),
                     "raw_score": f"{s.raw:.2f}",
                     "tied": "yes" if s.tied else "no",
                     "award": award,
+                    "tie_break": s.tie_break,
                 }
                 for s, award in rows
             ]

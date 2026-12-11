@@ -39,7 +39,7 @@ uv run python -m hackpilot.demo
    That is 111 raw sign-ups (100 people and 25 teams after cleaning), plus rooms,
    vehicles, coordinators, judges, arrival scenarios and feedback answers. The same
    data is written on every run. `--reset` also deletes `artifacts\`.
-2. `demo` runs the whole event in about 15 s with `AUTO_APPROVE` on and a virtual
+2. `demo` runs the whole event in about 30 s with `AUTO_APPROVE` on and a virtual
    clock, then writes everything to `artifacts\demo\`:
    - `README.md` describes the run.
    - `summary.json` holds the numbers.
@@ -53,7 +53,7 @@ uv run python -m hackpilot.demo
    - `postevent\` holds the certificates and `final_report.md`/`.pdf`.
 
    The demo covers promotion → registration → rooms and pickups → arrival calls
-   (on time, late, no answer, problem) → pickup re-plans → judging → certificates
+   (about 70% on time, 20% a little late, 10% escalated) → pickup re-plans → judging → certificates
    and feedback → final report → purge of the raw sign-ups. Use `--out <folder>` to
    write it somewhere else.
 
@@ -127,14 +127,22 @@ How the planners decide:
   - When a leader reports a delay, the new plan keeps every unaffected team on its
     old vehicle. Only the coordinators of changed trips are messaged.
 - **Judge panels** (CP-SAT):
-  - No judge scores a team from their own college.
+  - No judge scores a team from their own college. Colleges are matched like
+    registration does (catalog aliases, abbreviations, fuzzy match), so a judge who
+    typed "IIT-H" is kept away from "IIT Hyderabad" teams but not "IIIT Hyderabad".
   - Each judge's `max_teams` is respected, and rooms stay balanced.
   - Judges are matched to each room's tracks by expertise.
   - Slots last 15 minutes with 5-minute buffers.
 - **Leaderboard:**
-  - Each judge's scores are converted to z-scores, so harsh and lenient judges count
-    equally, then the criteria are weighted.
-  - Equal scores share a rank (no tie-break) and share the prize.
+  - Each judge's average over the four criteria is converted to a z-score, so harsh
+    and lenient judges count equally. Scores keep full precision.
+  - Equal scores are separated by, in order:
+    1. the higher score on the main criterion (`JUDGING_MAIN_CRITERION`, default
+       innovation);
+    2. more agreement between the judges (lower spread);
+    3. the earlier submission.
+  - Only teams equal on all of these share a rank and its prize. The leaderboard
+    then lists an action item for the organizers to decide.
 
 ## Arrival: AI Travel-Confirmation Calling Agent
 
@@ -170,6 +178,8 @@ src/hackpilot/
                      AuditLog, Sheet + in-memory adapters, /proposals API
     llm.py           LLMPort: NimLLM (NVIDIA NIM) + deterministic FakeLLM
     mail.py          Mailer port: SmtpMailer (live), OutboxMailer (.eml files, fake)
+    catalog.py, matching.py  college/city/station catalogs + fuzzy matching (rapidfuzz),
+                     shared by registration cleaning and judging conflict of interest
     manual_scheduler.py  virtual clock used by the demo
     sheets/*_tab.py  shared tab contracts (Leaders, Participants, Teams, Leaderboard)
     api_auth.py      organizer key check (X-Organizer-Key / Bearer)
@@ -189,7 +199,7 @@ src/hackpilot/
     data_gen/    NVIDIA Data Designer config for fake Sheet data
     container.py composition root — the only place that knows concrete classes
   registration/    registration & data intelligence (same layering)
-    domain/      normalisers, fuzzy matching (rapidfuzz), cleaning + dedupe + team
+    domain/      normalisers, cleaning + dedupe + team
                  rules -> CleaningReport, leader rows, CSV upload parsing
     adapters/    Sheet stores (RawRegistrations, Participants, Teams, Leaders), catalogs
     services/    ingestion, leader sync (idempotent), analytics
@@ -200,7 +210,8 @@ src/hackpilot/
   logistics/       rooms.py / pickups.py (CP-SAT), re-plan on LeaderStatusChanged
   judging/         panels.py (CP-SAT), scoring.py (z-scores, ranks), awards, one-time
                    score links (hashed tokens), fake-mode judge simulation
-  postevent/       certificates + report PDFs (fpdf2), feedback analysis (NPS, themes),
+  postevent/       certificates + report PDFs (fpdf2 + HarfBuzz shaping, Noto fonts),
+                   feedback analysis (NPS, themes),
                    thank-you emails and 48 h reminders, raw-data purge Proposal
   synthetic/       deterministic synthetic event (rooms, judges, arrivals, feedback ...)
   seed.py          `python -m hackpilot.seed`: writes data/registrations_raw.csv + data/synthetic/
@@ -209,6 +220,7 @@ src/hackpilot/
 data/catalogs/    colleges, cities, states, stations, tracks, skills (name, aliases)
                   + abbreviations.csv (univ -> university, engg -> engineering ...)
 data/synthetic/   synthetic event data written by the seed command
+data/fonts/       Noto Sans, Noto Sans Telugu, Noto Sans Devanagari (SIL OFL, see OFL.txt)
 docs/SPEC.md      specification and milestone plan
 ```
 

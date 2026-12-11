@@ -153,7 +153,7 @@ def test_dashboard_judging_tab(fake_api: TestClient) -> None:
     (simulate,) = [b for b in at.button if b.label.startswith("Simulate judges")]
     simulate.click().run()
     assert not at.exception and any("100 scores submitted" in i.value for i in at.info)
-    assert any("Tied ranks" in w.value for w in at.warning)
+    assert not any("is shared by" in w.value for w in at.warning)  # no ties left
     at.selectbox[0].select("AI/ML").run()
     assert not at.exception
     (publish,) = [b for b in at.button if b.label.startswith("Publish results")]

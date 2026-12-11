@@ -66,6 +66,7 @@ class Score:
     team_id: str
     criteria: Mapping[str, int] = field(default_factory=dict)
     comment: str = ""
+    submitted_at: datetime | None = None
 
     @property
     def total(self) -> float:
@@ -78,7 +79,10 @@ class Standing:
     team_id: str
     team_name: str
     track: str
-    normalized: float  # mean per-judge z-score
+    normalized: float  # mean per-judge z-score, full precision
     raw: float  # mean raw score (1-10)
     judges: int
-    tied: bool = False
+    tied: bool = False  # shares its rank: every tie-break was equal too
+    # Which tie-break put this team below the team above it, when their scores were
+    # equal: "" (scores differ), "main criterion", "judge agreement", "earlier submission".
+    tie_break: str = ""

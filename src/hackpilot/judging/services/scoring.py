@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from hackpilot.judging.domain import TIMEZONE, Score, simulated_scores, validate
-from hackpilot.judging.domain.simulation import style_of
+from hackpilot.judging.domain.simulation import style_of, submission_delay
 from hackpilot.judging.ports import JudgingData, JudgingStore, ScoreLink, SimulationData
 from hackpilot.judging.services.panels import token_hash
 
@@ -56,9 +56,11 @@ class ScoringService:
             link = self._valid_link(token)
             return self._record(link, validate(criteria), comment)
 
-    def _record(self, link: ScoreLink, criteria: dict[str, int], comment: str) -> Score:
-        score = Score(link.judge_id, link.team_id, criteria, comment[:500])
-        now = self._clock()
+    def _record(
+        self, link: ScoreLink, criteria: dict[str, int], comment: str, at: datetime | None = None
+    ) -> Score:
+        now = at or self._clock()
+        score = Score(link.judge_id, link.team_id, criteria, comment[:500], now)
         self._store.add_score(score, now)
         self._store.mark_used(link.token_hash, now)
         return score
@@ -75,9 +77,11 @@ class ScoringService:
             ],
         }
 
-    def record_simulated(self, link: ScoreLink, criteria: dict[str, int]) -> Score:
+    def record_simulated(
+        self, link: ScoreLink, criteria: dict[str, int], at: datetime | None = None
+    ) -> Score:
         with self._lock:
-            return self._record(link, criteria, "simulated judge")
+            return self._record(link, criteria, "simulated judge", at)
 
 
 class SimulationService:
@@ -91,13 +95,19 @@ class SimulationService:
     def run(self) -> int:
         styles = self._data.styles()
         strengths = self._data.strengths()
+        plan = self._store.load_plan()
         count = 0
         for link in self._store.links():
             if link.used_at is not None:
                 continue
             criteria = simulated_scores(
-                link.judge_id, strengths.get(link.team_id, 6.0), style_of(styles, link.judge_id)
+                link.judge_id,
+                link.team_id,
+                strengths.get(link.team_id, 6.0),
+                style_of(styles, link.judge_id),
             )
-            self._scoring.record_simulated(link, criteria)
+            slot = plan.slot_of(link.team_id) if plan else None
+            at = slot.end + submission_delay(link.judge_id, link.team_id) if slot else None
+            self._scoring.record_simulated(link, criteria, at)
             count += 1
         return count

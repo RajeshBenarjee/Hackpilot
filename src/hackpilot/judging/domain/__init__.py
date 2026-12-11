@@ -1,5 +1,6 @@
 """Judging domain."""
 
+from hackpilot.judging.domain.colleges import CollegeNames
 from hackpilot.judging.domain.entities import (
     CRITERIA,
     SCORE_MAX,
@@ -20,6 +21,7 @@ from hackpilot.judging.domain.simulation import JudgeStyle, simulated_scores
 
 __all__ = [
     "CRITERIA",
+    "CollegeNames",
     "SCORE_MAX",
     "SCORE_MIN",
     "TIMEZONE",

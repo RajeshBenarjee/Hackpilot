@@ -47,5 +47,8 @@ def results_summary(rows: Sequence[tuple[Standing, str]]) -> str:
             lines.append(f"- {award}: {s.team_name} ({s.team_id}){tie}")
     ties = sorted({s.rank for s, _ in rows if s.tied})
     if ties:
-        lines.append(f"Tied ranks: {', '.join(map(str, ties))} (shared; no automatic tie-break)")
+        lines.append(
+            f"Tied ranks: {', '.join(map(str, ties))} (shared after every tie-break; "
+            "organizers decide)"
+        )
     return "\n".join(lines)

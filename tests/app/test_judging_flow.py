@@ -102,10 +102,10 @@ def test_judging_end_to_end(world: tuple[HackPilot, TestClient, OutboxMailer]) -
     board = client.get("/judging/leaderboard").json()
     overall = board["overall"]
     assert len(overall) == 25 and overall[0]["rank"] == 1
-    tied = [s for s in overall if s["tied"]]
-    assert {"T001", "T006"} <= {s["team_id"] for s in tied}  # the planted tie
-    t1, t6 = (next(s for s in overall if s["team_id"] == t) for t in ("T001", "T006"))
-    assert t1["rank"] == t6["rank"] and t1["score"] == t6["score"]
+    assert [s["rank"] for s in overall] == list(range(1, 26))  # no shared rank
+    assert board["action_items"] == [] and not any(s["tied"] for s in overall)
+    ranked = [s["score"] for s in overall]
+    assert ranked == sorted(ranked, reverse=True) and len(set(ranked)) == 25
     means = {j["judge_id"]: j["mean"] for j in board["judges"]}
     assert max(means["J02"], means["J05"]) < min(means["J07"], means["J10"])  # harsh < lenient
     track = client.get("/judging/leaderboard", params={"track": "AI/ML"}).json()["overall"]

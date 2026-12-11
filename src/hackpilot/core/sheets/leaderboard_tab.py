@@ -10,6 +10,7 @@ LEADERBOARD_COLUMNS: tuple[str, ...] = (
     "raw_score",
     "tied",
     "award",
+    "tie_break",
 )
 # Empty award = participation only.
 AWARD_WINNER = "Winner"

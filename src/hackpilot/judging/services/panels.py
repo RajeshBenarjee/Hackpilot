@@ -1,6 +1,7 @@
 """Plan panels and slots (a Proposal); on approval issue one-time scoring links."""
 
 import csv
+import dataclasses
 import hashlib
 import secrets
 from collections.abc import Callable, Mapping, Sequence
@@ -10,7 +11,7 @@ from typing import Any
 
 from hackpilot.core.mail import Email, Mailer, send_all
 from hackpilot.core.proposals import Proposal, ProposalService
-from hackpilot.judging.domain import TIMEZONE, JudgingPlan, plan_panels
+from hackpilot.judging.domain import TIMEZONE, CollegeNames, JudgingPlan, plan_panels
 from hackpilot.judging.domain.messages import judge_email, leader_slot_email
 from hackpilot.judging.domain.serialize import plan_from_dict, plan_to_dict
 from hackpilot.judging.ports import JudgingData, JudgingStore, ScoreLink
@@ -40,6 +41,7 @@ class PanelService:
         event_name: str,
         export_dir: Path,
         time_limit_seconds: float = 4.0,
+        colleges: CollegeNames | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(TIMEZONE),
         new_token: Callable[[], str] = lambda: secrets.token_urlsafe(18),
     ) -> None:
@@ -57,13 +59,17 @@ class PanelService:
         self._event = event_name
         self._export_dir = export_dir
         self._time_limit = time_limit_seconds
+        self._colleges = colleges or CollegeNames()
         self._clock = clock
         self._new_token = new_token
 
     def propose(self) -> Proposal:
-        teams = self._data.teams()
+        # Conflict of interest compares catalog names ("IIT-H" == "IIT Hyderabad").
+        canonical = self._colleges.canonical
+        teams = [dataclasses.replace(t, college=canonical(t.college)) for t in self._data.teams()]
+        judges = [dataclasses.replace(j, college=canonical(j.college)) for j in self._data.judges()]
         plan = plan_panels(
-            self._data.judges(),
+            judges,
             teams,
             self._rooms,
             judges_per_room=self._per_room,

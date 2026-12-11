@@ -7,7 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from hackpilot.core.catalog import CATALOG_DIR, load_abbreviations, load_entries
+from hackpilot.core.matching import CanonicalMatcher
 from hackpilot.core.paths import SYNTHETIC_DIR
+from hackpilot.judging.domain import CollegeNames
 from hackpilot.seed import cleaned_registrations, main, reset, seed
 from hackpilot.synthetic.domain import (
     Person,
@@ -20,7 +23,7 @@ from hackpilot.synthetic.domain import (
     rooms,
     team_strengths,
 )
-from hackpilot.synthetic.domain.generators import SCENARIOS
+from hackpilot.synthetic.domain.generators import SCENARIO_MIX, mix_counts
 
 Cleaned = tuple[list[Person], list[TeamInfo], list[str]]
 
@@ -57,12 +60,27 @@ def test_rooms_fall_exactly_three_beds_short_for_women(cleaned: Cleaned) -> None
     assert beds["any"] == 2 == demand["other"] + demand["undisclosed"]
 
 
-def test_every_arrival_scenario_lands_on_a_callable_team(cleaned: Cleaned) -> None:
+def test_arrival_mix_is_realistic_and_covers_callable_teams(cleaned: Cleaned) -> None:
     _, _, callable_teams = cleaned
     rows = arrival_scenarios(callable_teams)
     assert {r["team_id"] for r in rows} == set(callable_teams)
-    assert {r["scenario"] for r in rows} == {s for s, _, _ in SCENARIOS}
     assert "T007" not in callable_teams and "T013" not in callable_teams
+    found = Counter(r["scenario"] for r in rows)
+    on_time = found["reached"] + found["on_time"] + found["provider_error_then_reached"]
+    escalated = found["delayed_long"] + found["no_answer"] + found["problem"]
+    assert (on_time, found["delayed_short"], escalated) == (16, 5, 2)  # 70/20/10 of 23
+    assert found["provider_error_then_reached"] == 1
+    assert all(0 < int(r["delay_minutes"]) < 30 for r in rows if r["scenario"] == "delayed_short")
+    assert arrival_scenarios(callable_teams) == rows  # seeded
+
+
+def test_mix_counts_use_largest_remainders() -> None:
+    assert mix_counts(23) == {"on_time": 16, "delayed": 5, "escalated": 2}
+    assert mix_counts(10) == {"on_time": 7, "delayed": 2, "escalated": 1}
+    assert mix_counts(0) == {"on_time": 0, "delayed": 0, "escalated": 0}
+    assert sum(mix_counts(7, SCENARIO_MIX).values()) == 7
+    many = arrival_scenarios([f"T{i:03d}" for i in range(40)])
+    assert {r["scenario"] for r in many} >= {"delayed_long", "no_answer", "problem"}
 
 
 def test_conflicted_judges_share_a_college_with_teams_and_capacity_is_feasible(
@@ -71,21 +89,32 @@ def test_conflicted_judges_share_a_college_with_teams_and_capacity_is_feasible(
     _, teams, _ = cleaned
     found = judges(teams)
     colleges = Counter(t.college for t in teams)
-    assert all(colleges[j["college"]] >= 3 for j in found[:3])
-    assert all(colleges[j["college"]] == 0 for j in found[3:])
+    names = CollegeNames(
+        CanonicalMatcher(
+            load_entries(CATALOG_DIR / "colleges.csv"),
+            abbreviations=load_abbreviations(CATALOG_DIR / "abbreviations.csv"),
+        )
+    )
+    canonical = [names.canonical(j["college"]) for j in found]
+    assert all(colleges[c] >= 3 for c in canonical[:3])
+    assert all(colleges[c] == 0 for c in canonical[3:])
+    # Written informally (as judges type them), so judging must match like registration.
+    assert [j["college"] for j in found[:3]] != canonical[:3]
     per_track = Counter(t for j in found for t in j["expertise_tracks"].split("; "))
     assert set(per_track.values()) == {4}
     assert sum(int(j["max_teams"]) for j in found) >= 3 * len(teams)
 
 
-def test_styles_and_strengths_plant_harsh_lenient_judges_and_a_tie(cleaned: Cleaned) -> None:
+def test_styles_plant_harsh_and_lenient_judges_and_strengths_cover_teams(
+    cleaned: Cleaned,
+) -> None:
     _, teams, _ = cleaned
     styles = Counter(s["style"] for s in judge_styles())
     assert styles == {"neutral": 8, "harsh": 2, "lenient": 2}
-    strengths = {r["team_id"]: r["strength"] for r in team_strengths(teams)}
-    track = {t.team_id: t.track for t in teams}
-    tied = [t for t, s in strengths.items() if s == "7.5" and track[t] == "AI/ML"]
-    assert len(tied) >= 2
+    assert {s["noise"] for s in judge_styles()} == {"1.0"}
+    strengths = {r["team_id"]: float(r["strength"]) for r in team_strengths(teams)}
+    assert set(strengths) == {t.team_id for t in teams}
+    assert all(4.0 <= v <= 9.0 for v in strengths.values())
     assert team_strengths([]) == []
 
 

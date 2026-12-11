@@ -278,10 +278,12 @@ def judging(client: HackPilotClient) -> None:
         rows = board["overall"] if track == "Overall" else client.leaderboard(track)["overall"]
         frame = pd.DataFrame(rows)
         frame["rank"] = [f"{r['rank']}=" if r["tied"] else str(r["rank"]) for r in rows]
-        st.dataframe(frame[["rank", "team_name", "track", "score", "raw", "judges"]])
-        tied = sorted({r["rank"] for r in rows if r["tied"]})
-        if tied:
-            st.warning(f"Tied ranks {tied}: shared, no automatic tie-break.")
+        st.dataframe(frame[["rank", "team_name", "track", "score", "raw", "judges", "tie_break"]])
+        for item in board["action_items"]:
+            st.warning(item)
+        broken = sum(1 for r in rows if r["tie_break"])
+        if broken:
+            st.caption(f"{broken} equal score(s) separated by the tie-break chain.")
         st.subheader("Judges (raw means: harsh vs lenient)")
         judges = pd.DataFrame(board["judges"])
         st.bar_chart(judges.set_index("judge_id")["mean"])

@@ -16,6 +16,7 @@ dependencies = [
     "pydantic-settings>=2.3",
     "rapidfuzz>=3.14.7",
     "tzdata>=2024.1",
+    "uharfbuzz>=0.57.0",
     "uvicorn[standard]>=0.56.0",
 ]
 
@@ -63,6 +64,7 @@ warn_required_dynamic_aliases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--cov=hackpilot --cov-report=term-missing:skip-covered"  # per-package floors: tests/coverage_gate.py
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 
 [tool.coverage.run]
 branch = true

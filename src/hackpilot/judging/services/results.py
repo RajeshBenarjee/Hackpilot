@@ -7,9 +7,10 @@ from typing import Any
 
 from hackpilot.core.ports import Notifier
 from hackpilot.core.proposals import Proposal, ProposalService
-from hackpilot.judging.domain import Standing, judge_profiles, standings
+from hackpilot.judging.domain import CRITERIA, Standing, judge_profiles, standings
 from hackpilot.judging.domain.awards import awards
 from hackpilot.judging.domain.messages import results_summary
+from hackpilot.judging.domain.scoring import tie_action_items
 from hackpilot.judging.ports import JudgingData, JudgingStore
 
 RESULTS_KIND = "judging.publish_results"
@@ -24,15 +25,23 @@ class ResultsService:
         notifier: Notifier,
         *,
         export_dir: Path,
+        main_criterion: str = CRITERIA[0],
     ) -> None:
         self._data = data
         self._store = store
         self._proposals = proposals
         self._notifier = notifier
         self._export_dir = export_dir
+        self._main = main_criterion
 
     def leaderboard(self, track: str | None = None) -> list[Standing]:
-        return standings(self._store.scores(), self._data.teams(), track=track)
+        return standings(
+            self._store.scores(), self._data.teams(), track=track, main_criterion=self._main
+        )
+
+    def action_items(self) -> list[str]:
+        """Ranks still shared after every tie-break (organizers must decide)."""
+        return tie_action_items(self.leaderboard())
 
     def tracks(self) -> list[str]:
         return sorted({t.track for t in self._data.teams() if t.track})
@@ -47,6 +56,8 @@ class ResultsService:
         summary = results_summary(rows) + (
             f"\nWARNING: {missing} of {len(links)} scores still missing." if missing else ""
         )
+        for item in tie_action_items([s for s, _ in rows]):
+            summary += f"\nACTION: {item}"
         payload = {"standings": [_standing_dict(s) | {"award": a} for s, a in rows]}
         return self._proposals.propose(RESULTS_KIND, "Publish judging results", payload, summary)
 
@@ -63,7 +74,17 @@ class ResultsService:
         with (self._export_dir / "leaderboard.csv").open("w", encoding="utf-8", newline="") as fh:
             writer = csv.writer(fh, lineterminator="\n")
             writer.writerow(
-                ["rank", "team_id", "team_name", "track", "score", "raw", "tied", "award"]
+                [
+                    "rank",
+                    "team_id",
+                    "team_name",
+                    "track",
+                    "score",
+                    "raw",
+                    "tied",
+                    "tie_break",
+                    "award",
+                ]
             )
             for s, award in rows:
                 writer.writerow(
@@ -72,23 +93,24 @@ class ResultsService:
                         s.team_id,
                         s.team_name,
                         s.track,
-                        f"{s.normalized:.3f}",
+                        repr(s.normalized),
                         f"{s.raw:.2f}",
                         "yes" if s.tied else "",
+                        s.tie_break,
                         award,
                     ]
                 )
         lines = [
             "# Leaderboard",
             "",
-            "| Rank | Team | Track | Score (z) | Raw | Award |",
-            "|---:|---|---|---:|---:|---|",
+            "| Rank | Team | Track | Score (z) | Raw | Tie-break | Award |",
+            "|---:|---|---|---:|---:|---|---|",
         ]
         for s, award in rows:
             rank = f"{s.rank}=" if s.tied else str(s.rank)
             lines.append(
                 f"| {rank} | {s.team_name} ({s.team_id}) | {s.track} | {s.normalized:.3f} | "
-                f"{s.raw:.2f} | {award} |"
+                f"{s.raw:.2f} | {s.tie_break} | {award} |"
             )
         (self._export_dir / "leaderboard.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
@@ -103,6 +125,7 @@ def _standing_dict(s: Standing) -> dict[str, Any]:
         "raw": s.raw,
         "judges": s.judges,
         "tied": s.tied,
+        "tie_break": s.tie_break,
     }
 
 
@@ -116,4 +139,5 @@ def _standing(r: Mapping[str, Any]) -> Standing:
         float(r["raw"]),
         int(r["judges"]),
         bool(r["tied"]),
+        str(r.get("tie_break", "")),
     )

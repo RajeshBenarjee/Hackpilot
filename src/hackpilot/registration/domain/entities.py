@@ -6,6 +6,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
+from hackpilot.core.catalog import CatalogEntry
 from hackpilot.registration.domain.exceptions import InvalidRulesError
 
 
@@ -147,15 +148,6 @@ class CleaningResult:
     participants: tuple[Participant, ...]
     teams: tuple[Team, ...]
     report: CleaningReport
-
-
-@dataclass(frozen=True, slots=True)
-class CatalogEntry:
-    """A canonical value with its accepted spellings and extra attributes."""
-
-    name: str
-    aliases: tuple[str, ...] = ()
-    attrs: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

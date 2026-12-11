@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from hackpilot.core.matching import distinctive
 from hackpilot.registration.domain import (
     CanonicalMatcher,
     CatalogEntry,
@@ -12,7 +13,6 @@ from hackpilot.registration.domain import (
 )
 from hackpilot.registration.domain.exceptions import InvalidRulesError
 from hackpilot.registration.domain.fields import canonical_fields, header_key
-from hackpilot.registration.domain.matching import distinctive
 from hackpilot.registration.domain.normalize import (
     normalize_email,
     normalize_gender,

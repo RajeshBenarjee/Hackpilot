@@ -19,13 +19,18 @@ import json
 import logging
 import shutil
 import sys
+import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any, TextIO
 
-from fastapi.testclient import TestClient
+# Starlette warns about httpx when its TestClient is imported; the demo uses it only as
+# an in-process HTTP client, so that notice is noise in the demo output.
+with warnings.catch_warnings():
+    warnings.filterwarnings("ignore", message=r"Using `httpx` with `starlette.testclient`")
+    from fastapi.testclient import TestClient
 
 from hackpilot.app import AppSettings, HackPilot, build_hackpilot, create_app
 from hackpilot.arrival.config import CallChannel

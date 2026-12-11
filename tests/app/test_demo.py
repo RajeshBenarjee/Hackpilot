@@ -27,7 +27,7 @@ def test_demo_runs_every_step_and_writes_artifacts(tmp_path: Path) -> None:
     assert by["Registration"]["participants"] == 100 and by["Registration"]["teams"] == 25
     assert by["Logistics"]["without_bed"] == 3
     assert by["Arrival calls"]["pickup_replans"] >= 1
-    assert by["Judging"]["scores"] == 100 and by["Judging"]["tied_teams"] >= 2
+    assert by["Judging"]["scores"] == 100 and by["Judging"]["tied_teams"] == 0
     assert by["Post-event"]["purge"] == "EXECUTED"
     assert not (out / "stale").exists() and len(lines) == 7
     assert len(list((out / "postevent" / "certificates").glob("*.pdf"))) == 100

@@ -1,10 +1,11 @@
 """Pure registration domain: entities, normalisers, matching and the cleaning pipeline."""
 
+from hackpilot.core.catalog import CatalogEntry
+from hackpilot.core.matching import CanonicalMatcher, match_key
 from hackpilot.registration.domain.cleaning import assign_team_ids, clean, team_key
 from hackpilot.registration.domain.entities import (
     REJECTING_ISSUES,
     ActionItem,
-    CatalogEntry,
     Catalogs,
     CleaningReport,
     CleaningResult,
@@ -23,7 +24,6 @@ from hackpilot.registration.domain.exceptions import (
     RegistrationClosedError,
     RegistrationDomainError,
 )
-from hackpilot.registration.domain.matching import CanonicalMatcher, match_key
 from hackpilot.registration.domain.upload import UploadError, parse_upload
 
 __all__ = [
