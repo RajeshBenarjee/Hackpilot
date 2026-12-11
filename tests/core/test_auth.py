@@ -160,3 +160,25 @@ def test_the_portal_origin_from_web_base_url_is_allowed() -> None:
     same = CoreSettings(_env_file=None, web_base_url="http://localhost:5173")  # type: ignore[call-arg]
     assert allowed_origins(same) == ("http://localhost:5173",)
     assert allowed_origins(CoreSettings(_env_file=None)) == ("http://localhost:5173",)  # type: ignore[call-arg]
+
+
+class BrokenTab:
+    """A Users tab Google refuses to read (quota, outage)."""
+
+    def get_all_values(self) -> list[list[str]]:
+        raise ConnectionError("429 quota exceeded")
+
+    def update(self, **kwargs: object) -> None:
+        raise ConnectionError("429 quota exceeded")
+
+
+def test_the_env_admin_can_sign_in_when_the_users_tab_is_unreadable(tmp_path: Path) -> None:
+    live = settings(
+        mode=Mode.LIVE,
+        session_secret=SecretStr(SECRET),
+        admin_email="boss@example.org",
+        admin_password_hash=SecretStr(hash_password("pw2", 4)),
+    )
+    auth = build_web_auth(live, BrokenTab(), tmp_path / "none.csv")  # type: ignore[arg-type]
+    assert auth.users.authenticate("boss@example.org", "pw2") is not None
+    assert auth.users.authenticate("c@example.org", "pw1") is None

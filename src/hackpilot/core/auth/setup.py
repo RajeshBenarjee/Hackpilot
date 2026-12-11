@@ -1,5 +1,6 @@
 """Builds :class:`WebAuth` from settings (fake: demo users; live: Sheet + .env admin)."""
 
+import logging
 import secrets
 from datetime import timedelta
 from pathlib import Path
@@ -17,12 +18,16 @@ from hackpilot.core.auth.users import (
 )
 from hackpilot.core.auth.web import WebAuth
 from hackpilot.core.config import CoreSettings, Mode
+from hackpilot.core.ports import RepositoryError
 from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.sheets.worksheet import Worksheet
 
 # Fake mode only: every demo user (data/synthetic/users.csv) signs in with this.
 DEMO_PASSWORD = "hackpilot"
 DEMO_ROUNDS = 4  # fast hashing for the demo and tests
+
+
+logger = logging.getLogger(__name__)
 
 
 def allowed_origins(settings: CoreSettings) -> tuple[str, ...]:
@@ -59,7 +64,17 @@ def build_web_auth(settings: CoreSettings, users_tab: Worksheet, demo_users_csv:
         directory = UserDirectory(lambda: [*admins, *demo])
     else:
         table = SheetTable(users_tab, USERS_COLUMNS)
-        directory = UserDirectory(lambda: [*admins, *users_from_table(table.records())])
+
+        def sheet_users() -> list[User]:
+            try:
+                return [*admins, *users_from_table(table.records())]
+            except RepositoryError as exc:  # the .env admin can still sign in
+                logger.warning(
+                    "Users tab unreadable; only ADMIN_EMAIL can sign in", extra={"error": str(exc)}
+                )
+                return list(admins)
+
+        directory = UserDirectory(sheet_users)
     secure = settings.session_cookie_secure
     return WebAuth(
         directory,

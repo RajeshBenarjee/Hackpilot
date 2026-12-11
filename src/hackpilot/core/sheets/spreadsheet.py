@@ -6,6 +6,7 @@ from typing import Any
 
 from hackpilot.core.ports import RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
+from hackpilot.core.sheets.read_cache import ReadCache
 from hackpilot.core.sheets.worksheet import InMemoryWorksheet, Worksheet
 
 NEW_TAB_ROWS = 1000
@@ -43,9 +44,10 @@ class InMemorySpreadsheet(Spreadsheet):
 class GspreadSpreadsheet(Spreadsheet):
     """Live adapter over an opened ``gspread.Spreadsheet``."""
 
-    def __init__(self, spreadsheet: Any) -> None:
+    def __init__(self, spreadsheet: Any, read_cache_seconds: float = 0) -> None:
         self._spreadsheet = spreadsheet
         self._lock = threading.Lock()
+        self._cache = ReadCache(read_cache_seconds)
 
     def worksheet(self, title: str) -> GspreadWorksheet:
         import gspread
@@ -60,7 +62,7 @@ class GspreadSpreadsheet(Spreadsheet):
                     )
             except gspread.exceptions.GSpreadException as exc:
                 raise RepositoryError(f"Cannot open Sheet tab {title!r}: {exc}") from exc
-        return GspreadWorksheet(tab)
+        return GspreadWorksheet(tab, self._cache)
 
     def titles(self) -> list[str]:
         import gspread

@@ -11,6 +11,7 @@ CORE_FIELDS = {
     "google_sheet_id",
     "google_creds_path",
     "google_worksheet_name",
+    "sheet_read_cache_seconds",
     "telegram_bot_token",
     "telegram_organizer_chat_id",
     "telegram_bot_username",

@@ -41,6 +41,9 @@ class CoreSettings(BaseSettings):
     google_sheet_id: str = ""
     google_creds_path: Path = Path("creds.json")
     google_worksheet_name: str = "Leaders"
+    # Live mode: keep each tab's rows this many seconds between reads (0 = always read).
+    # Keeps busy portal pages under Google's ~60 reads/minute; writes clear it at once.
+    sheet_read_cache_seconds: float = Field(default=5, ge=0, le=60)
 
     telegram_bot_token: SecretStr | None = None
     telegram_organizer_chat_id: str = ""

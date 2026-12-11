@@ -8,6 +8,7 @@ from hackpilot.core.config import CoreSettings, Mode
 from hackpilot.core.llm import FakeLLM, NimLLM, UnconfiguredLLM
 from hackpilot.core.ports import LLMError, RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
+from hackpilot.core.sheets.retry_http import RetryingHTTPClient
 from hackpilot.core.sheets.spreadsheet import GspreadSpreadsheet, InMemorySpreadsheet
 
 
@@ -33,7 +34,11 @@ class Client:
 
 
 def patch_client(monkeypatch: pytest.MonkeyPatch, client: Client) -> None:
-    monkeypatch.setattr(gspread, "service_account", lambda filename: client)
+    def service_account(filename: str, http_client: object) -> Client:
+        assert http_client is RetryingHTTPClient  # busy-Google retries are always on
+        return client
+
+    monkeypatch.setattr(gspread, "service_account", service_account)
 
 
 def test_fake_mode_spreadsheet_and_llm_need_no_credentials() -> None:

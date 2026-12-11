@@ -14,6 +14,7 @@ from hackpilot.core.llm import FakeLLM, LLMPort, NimLLM, UnconfiguredLLM
 from hackpilot.core.mail import Mailer, OutboxMailer, SmtpMailer, UnconfiguredMailer
 from hackpilot.core.ports import Notifier, NotifierError, RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
+from hackpilot.core.sheets.retry_http import RetryingHTTPClient
 from hackpilot.core.sheets.spreadsheet import GspreadSpreadsheet, InMemorySpreadsheet, Spreadsheet
 from hackpilot.core.telegram.bot_api import TelegramApiError, TelegramBot, TelegramBotApi
 from hackpilot.core.telegram.console_bot import ConsoleTelegramBot
@@ -29,7 +30,9 @@ def open_worksheet(settings: CoreSettings) -> GspreadWorksheet:
     if not settings.google_sheet_id:
         raise RepositoryError("GOOGLE_SHEET_ID is not set")
     try:
-        client = gspread.service_account(filename=str(settings.google_creds_path))
+        client = gspread.service_account(
+            filename=str(settings.google_creds_path), http_client=RetryingHTTPClient
+        )
         worksheet = client.open_by_key(settings.google_sheet_id).worksheet(
             settings.google_worksheet_name
         )
@@ -53,12 +56,14 @@ def open_spreadsheet(settings: CoreSettings) -> Spreadsheet:
     if not settings.google_sheet_id:
         raise RepositoryError("GOOGLE_SHEET_ID is not set")
     try:
-        client = gspread.service_account(filename=str(settings.google_creds_path))
+        client = gspread.service_account(
+            filename=str(settings.google_creds_path), http_client=RetryingHTTPClient
+        )
         spreadsheet = client.open_by_key(settings.google_sheet_id)
     except (OSError, ValueError, gspread.exceptions.GSpreadException) as exc:
         detail = str(exc) or str(exc.__cause__) or type(exc).__name__
         raise RepositoryError(f"Cannot open the Google Sheet: {detail}") from exc
-    return GspreadSpreadsheet(spreadsheet)
+    return GspreadSpreadsheet(spreadsheet, settings.sheet_read_cache_seconds)
 
 
 def build_llm(settings: CoreSettings) -> LLMPort:
