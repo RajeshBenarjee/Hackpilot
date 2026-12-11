@@ -96,8 +96,9 @@ In fake mode the server keeps nothing between restarts. Restart it to start over
 
 ### API by module
 
-Everything except `/health` and the scoring links is organizer-only. In fake mode
-with no `ORGANIZER_API_KEY` set, requests need no key. "→ Proposal" means the call
+Arrival endpoints take the Vapi secret, and `/talk/...` and `/judging/score/...` take
+their link token (see the arrival section). `/health` needs nothing. Every other
+endpoint needs the organizer key, except in fake mode with no `ORGANIZER_API_KEY` set. "→ Proposal" means the call
 only creates a proposal. It runs once the proposal is approved (`/proposals/{id}/approve`).
 
 | Module | Endpoints |
