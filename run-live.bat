@@ -55,8 +55,12 @@ start "HackPilot API - live (keep open)" cmd /k uv run python -m hackpilot
 echo [5/6] Building and starting the web portal (port 5173)...
 start "HackPilot portal (keep open)" /D "%~dp0web" cmd /k npm run serve
 
-echo [6/6] Opening the portal in your browser in 25 seconds...
-timeout /t 25 /nobreak >nul
+echo [6/6] Waiting for the API (it opens every Sheet tab; can take a minute)...
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\wait_http.ps1 http://127.0.0.1:8000/auth/me 240
+if errorlevel 1 echo     The API is not answering: look at the "HackPilot API" window for the error.
+echo     Waiting for the portal...
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\wait_http.ps1 http://localhost:5173/ 120
+if errorlevel 1 echo     The portal is not answering: look at the "HackPilot portal" window.
 start "" "%WEB_BASE_URL%"
 
 echo.
