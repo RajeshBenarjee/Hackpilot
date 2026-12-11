@@ -29,13 +29,14 @@ from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS
 from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.wiring import open_spreadsheet
+from hackpilot.dashboard.config import DashboardSettings
 from hackpilot.registration.api.routes import analytics_router
 from hackpilot.registration.api.routes import router as registration_router
 from hackpilot.registration.config import RegistrationSettings
 from hackpilot.registration.container import RegistrationContainer, build_registration
 
 
-class AppSettings(ArrivalSettings, RegistrationSettings):
+class AppSettings(ArrivalSettings, RegistrationSettings, DashboardSettings):
     """Every feature's settings, read from one ``.env``."""
 
 

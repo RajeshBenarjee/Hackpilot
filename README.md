@@ -1,4 +1,13 @@
-# AI Travel-Confirmation Calling Agent
+# HackPilot
+
+Organizer tooling for a hackathon. Features so far:
+
+- **Registration & Data Intelligence** (Milestone 1): ingest Google Form / CSV
+  registrations, clean them, sync team leaders into the Leaders tab, analytics API and
+  a Streamlit dashboard.
+- **Arrival confirmation** (below): an AI calling agent for team leaders.
+
+## Arrival: AI Travel-Confirmation Calling Agent
 
 An AI voice agent that calls event team leaders, confirms whether they have reached
 their railway/bus station, updates live status in a Google Sheet, alerts the pickup
@@ -16,6 +25,9 @@ Telegram Bot API, NVIDIA build.nvidia.com, Cloudflare Tunnel).
 ```
 src/hackpilot/
   __main__.py      `python -m hackpilot` — runs the API
+  app.py           composition root: AppSettings, builds every feature on one
+                   spreadsheet + event bus, mounts all routers (only file that
+                   imports every feature)
   core/            shared by every feature; never imports a feature
     config.py        CoreSettings (pydantic-settings, secrets as SecretStr)
     events.py        domain event bus (sync, in-memory) + shared events
@@ -23,7 +35,13 @@ src/hackpilot/
     logging_setup.py JSON logs with secret redaction
     paths.py         PROJECT_ROOT, derived from the file location
     ports/           Notifier, Scheduler + base port exceptions
-    sheets/          gspread worksheet wrapper
+    sheets/          Spreadsheet port (in-memory + gspread), SheetTable,
+                     leaders_tab.py (shared Leaders tab contract)
+    proposals/       Proposal + ProposalService (approve/reject, AUTO_APPROVE),
+                     AuditLog, Sheet + in-memory adapters, /proposals API
+    llm.py           LLMPort: NimLLM (NVIDIA NIM) + deterministic FakeLLM
+    api_auth.py      organizer key check (X-Organizer-Key / Bearer)
+    privacy.py, phone.py  masking of phones/emails, E.164 normalisation
     telegram/        Bot API client, console stand-in, TelegramNotifier
     console_notifier.py, threading_scheduler.py
     wiring.py        fake/live builders: Telegram bot, notifier, worksheet
@@ -37,6 +55,15 @@ src/hackpilot/
     api/         thin FastAPI routers
     data_gen/    NVIDIA Data Designer config for fake Sheet data
     container.py composition root — the only place that knows concrete classes
+  registration/    registration & data intelligence (same layering)
+    domain/      normalisers, fuzzy matching (rapidfuzz), cleaning + dedupe + team
+                 rules -> CleaningReport, leader rows, CSV upload parsing
+    adapters/    Sheet stores (RawRegistrations, Participants, Teams, Leaders), catalogs
+    services/    ingestion, leader sync (idempotent), analytics
+    api/         /registration/* and /analytics/* (organizer only, masked output)
+    data_gen/    deterministic fake registrations, rooms, judges (with dirty rows)
+  dashboard/       Streamlit UI over the HTTP API (UI only, outside the coverage gate)
+data/catalogs/    colleges, cities, states, stations, tracks, skills (name, aliases)
 ```
 
 ### Module rules
@@ -218,6 +245,31 @@ hackpilot` → leader sends `/start` to the bot → `POST /calls/<row_id>`.
 
 On Windows PowerShell, set the mode with `$env:MODE="live"; uv run python -m hackpilot`
 (or put `MODE=live` in `.env`).
+
+## Registration & analytics in fake mode
+
+No credentials needed. The fake Form tab is seeded from `data/registrations_raw.csv`
+(111 raw rows with planted dirt -> 100 participants, 25 teams, 23 leaders synced).
+
+```bash
+uv run python -m hackpilot.registration.data_gen.generate   # regenerate data/*.csv
+MODE=fake CALL_CHANNEL=phone uv run python -m hackpilot     # API on :8000
+curl -X POST localhost:8000/registration/ingest-form        # ingest + clean + sync
+curl localhost:8000/registration/report                     # CleaningReport
+curl localhost:8000/analytics/summary
+curl -X POST -H 'Content-Type: text/csv' --data-binary @my.csv \
+     localhost:8000/registration/upload
+curl -X POST -H "X-Vapi-Secret: $VAPI_WEBHOOK_SECRET" \
+     localhost:8000/start-calls                                # calls synced leaders
+uv run streamlit run src/hackpilot/dashboard/app.py         # dashboard
+```
+
+Raw rows are kept untouched in `RawRegistrations`; cleaned data is written to
+`Participants` and `Teams`. Leader sync writes only the registration-owned Leaders
+columns, so arrival status, attempts and chat id are never overwritten. Actions that
+reach people go through `/proposals` (approve/reject; `AUTO_APPROVE=true` skips the
+wait) and every executed proposal lands in `AuditLog`. In live mode set
+`ORGANIZER_API_KEY`; the dashboard also needs `DASHBOARD_ARRIVAL_SECRET`.
 
 ## Development
 

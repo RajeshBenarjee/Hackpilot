@@ -1,0 +1,2 @@
+# Generated fixtures are compared byte-for-byte with fresh output (LF).
+data/**/*.csv text eol=lf
