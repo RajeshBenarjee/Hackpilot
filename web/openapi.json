@@ -154,6 +154,34 @@
         "title": "CampaignOut",
         "type": "object"
       },
+      "ChangeOut": {
+        "properties": {
+          "after": {
+            "title": "After",
+            "type": "string"
+          },
+          "before": {
+            "title": "Before",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "before",
+          "after"
+        ],
+        "title": "ChangeOut",
+        "type": "object"
+      },
       "Count": {
         "properties": {
           "count": {
@@ -859,6 +887,35 @@
         "title": "ParticipantOut",
         "type": "object"
       },
+      "PickupsOut": {
+        "properties": {
+          "approved": {
+            "title": "Approved",
+            "type": "boolean"
+          },
+          "trips": {
+            "items": {
+              "$ref": "#/components/schemas/TripOut"
+            },
+            "title": "Trips",
+            "type": "array"
+          },
+          "unserved": {
+            "items": {
+              "$ref": "#/components/schemas/UnservedOut"
+            },
+            "title": "Unserved",
+            "type": "array"
+          }
+        },
+        "required": [
+          "approved",
+          "trips",
+          "unserved"
+        ],
+        "title": "PickupsOut",
+        "type": "object"
+      },
       "ProgressOut": {
         "properties": {
           "expected": {
@@ -957,6 +1014,49 @@
         "title": "ProposalOut",
         "type": "object"
       },
+      "ProposalRefOut": {
+        "description": "What a \"plan/propose\" endpoint returns: the proposal it created.",
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "proposal_id": {
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "kind",
+          "title",
+          "summary",
+          "status",
+          "result",
+          "error"
+        ],
+        "title": "ProposalRefOut",
+        "type": "object"
+      },
       "ProposalStatus": {
         "enum": [
           "PENDING",
@@ -1006,6 +1106,65 @@
           "team"
         ],
         "title": "RejectedRow",
+        "type": "object"
+      },
+      "ReplanOut": {
+        "description": "One pickup re-plan proposal (a delay moved teams between trips).",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decided_by": {
+            "title": "Decided By",
+            "type": "string"
+          },
+          "proposal_id": {
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "title",
+          "status",
+          "created_at",
+          "decided_at",
+          "decided_by",
+          "result",
+          "changes"
+        ],
+        "title": "ReplanOut",
         "type": "object"
       },
       "ReportOut": {
@@ -1399,6 +1558,54 @@
         "title": "SummaryOut",
         "type": "object"
       },
+      "TeamArrivalOut": {
+        "properties": {
+          "delay_minutes": {
+            "title": "Delay Minutes",
+            "type": "integer"
+          },
+          "effective": {
+            "title": "Effective",
+            "type": "string"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "string"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "station": {
+            "title": "Station",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          },
+          "team_name": {
+            "title": "Team Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "team_name",
+          "station",
+          "expected",
+          "delay_minutes",
+          "effective",
+          "people",
+          "status"
+        ],
+        "title": "TeamArrivalOut",
+        "type": "object"
+      },
       "TeamOut": {
         "properties": {
           "college": {
@@ -1463,6 +1670,75 @@
         "title": "TeamReason",
         "type": "object"
       },
+      "TeamRef": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "name"
+        ],
+        "title": "TeamRef",
+        "type": "object"
+      },
+      "TripOut": {
+        "properties": {
+          "capacity": {
+            "title": "Capacity",
+            "type": "integer"
+          },
+          "coordinator": {
+            "title": "Coordinator",
+            "type": "string"
+          },
+          "pickup_at": {
+            "title": "Pickup At",
+            "type": "string"
+          },
+          "seats_used": {
+            "title": "Seats Used",
+            "type": "integer"
+          },
+          "station": {
+            "title": "Station",
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "$ref": "#/components/schemas/TeamRef"
+            },
+            "title": "Teams",
+            "type": "array"
+          },
+          "trip_id": {
+            "title": "Trip Id",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "title": "Vehicle Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "trip_id",
+          "vehicle_id",
+          "station",
+          "coordinator",
+          "pickup_at",
+          "teams",
+          "seats_used",
+          "capacity"
+        ],
+        "title": "TripOut",
+        "type": "object"
+      },
       "Unassigned": {
         "properties": {
           "name": {
@@ -1513,6 +1789,29 @@
           "coordinator"
         ],
         "title": "UnregisteredOut",
+        "type": "object"
+      },
+      "UnservedOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "team_id": {
+            "title": "Team Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "team_id",
+          "name",
+          "reason"
+        ],
+        "title": "UnservedOut",
         "type": "object"
       },
       "ValidationError": {
@@ -2677,8 +2976,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/TeamArrivalOut"
                   },
                   "title": "Response Arrivals Logistics Arrivals Get",
                   "type": "array"
@@ -2693,7 +2991,7 @@
             "OrganizerKey": []
           }
         ],
-        "summary": "Team arrivals as logistics sees them (with reported delays)",
+        "summary": "Team arrivals with reported delays (a coordinator: theirs)",
         "tags": [
           "logistics"
         ]
@@ -2707,9 +3005,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Pickups Logistics Pickups Get",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PickupsOut"
                 }
               }
             },
@@ -2721,7 +3017,7 @@
             "OrganizerKey": []
           }
         ],
-        "summary": "The approved pickup plan",
+        "summary": "The approved pickup plan (a coordinator: their station)",
         "tags": [
           "logistics"
         ]
@@ -2735,9 +3031,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Plan Pickups Logistics Pickups Plan Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProposalRefOut"
                 }
               }
             },
@@ -2750,6 +3044,36 @@
           }
         ],
         "summary": "Solve station pickups and propose them",
+        "tags": [
+          "logistics"
+        ]
+      }
+    },
+    "/logistics/replans": {
+      "get": {
+        "operationId": "replans_logistics_replans_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReplanOut"
+                  },
+                  "title": "Response Replans Logistics Replans Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OrganizerKey": []
+          }
+        ],
+        "summary": "Pickup re-plans caused by delays, newest first",
         "tags": [
           "logistics"
         ]
@@ -2789,9 +3113,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Plan Rooms Logistics Rooms Plan Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/ProposalRefOut"
                 }
               }
             },

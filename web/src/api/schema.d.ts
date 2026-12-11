@@ -480,7 +480,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Team arrivals as logistics sees them (with reported delays) */
+        /** Team arrivals with reported delays (a coordinator: theirs) */
         get: operations["arrivals_logistics_arrivals_get"];
         put?: never;
         post?: never;
@@ -497,7 +497,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The approved pickup plan */
+        /** The approved pickup plan (a coordinator: their station) */
         get: operations["pickups_logistics_pickups_get"];
         put?: never;
         post?: never;
@@ -518,6 +518,23 @@ export interface paths {
         put?: never;
         /** Solve station pickups and propose them */
         post: operations["plan_pickups_logistics_pickups_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/logistics/replans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pickup re-plans caused by delays, newest first */
+        get: operations["replans_logistics_replans_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1183,6 +1200,17 @@ export interface components {
             /** Started */
             started: string[];
         };
+        /** ChangeOut */
+        ChangeOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
         /** Count */
         Count: {
             /** Count */
@@ -1467,6 +1495,15 @@ export interface components {
             /** Track */
             track: string;
         };
+        /** PickupsOut */
+        PickupsOut: {
+            /** Approved */
+            approved: boolean;
+            /** Trips */
+            trips: components["schemas"]["TripOut"][];
+            /** Unserved */
+            unserved: components["schemas"]["UnservedOut"][];
+        };
         /** ProgressOut */
         ProgressOut: {
             /** Expected */
@@ -1506,6 +1543,25 @@ export interface components {
             title: string;
         };
         /**
+         * ProposalRefOut
+         * @description What a "plan/propose" endpoint returns: the proposal it created.
+         */
+        ProposalRefOut: {
+            /** Error */
+            error: string;
+            /** Kind */
+            kind: string;
+            /** Proposal Id */
+            proposal_id: string;
+            /** Result */
+            result: string;
+            status: components["schemas"]["ProposalStatus"];
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /**
          * ProposalStatus
          * @enum {string}
          */
@@ -1524,6 +1580,28 @@ export interface components {
             reasons: string[];
             /** Team */
             team: string;
+        };
+        /**
+         * ReplanOut
+         * @description One pickup re-plan proposal (a delay moved teams between trips).
+         */
+        ReplanOut: {
+            /** Changes */
+            changes: components["schemas"]["ChangeOut"][];
+            /** Created At */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decided By */
+            decided_by: string;
+            /** Proposal Id */
+            proposal_id: string;
+            /** Result */
+            result: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
         };
         /** ReportOut */
         ReportOut: {
@@ -1664,6 +1742,25 @@ export interface components {
             /** Tracks */
             tracks: components["schemas"]["Count"][];
         };
+        /** TeamArrivalOut */
+        TeamArrivalOut: {
+            /** Delay Minutes */
+            delay_minutes: number;
+            /** Effective */
+            effective: string;
+            /** Expected */
+            expected: string;
+            /** People */
+            people: number;
+            /** Station */
+            station: string;
+            /** Status */
+            status: string;
+            /** Team Id */
+            team_id: string;
+            /** Team Name */
+            team_name: string;
+        };
         /** TeamOut */
         TeamOut: {
             /** College */
@@ -1688,6 +1785,32 @@ export interface components {
             /** Team Id */
             team_id: string;
         };
+        /** TeamRef */
+        TeamRef: {
+            /** Name */
+            name: string;
+            /** Team Id */
+            team_id: string;
+        };
+        /** TripOut */
+        TripOut: {
+            /** Capacity */
+            capacity: number;
+            /** Coordinator */
+            coordinator: string;
+            /** Pickup At */
+            pickup_at: string;
+            /** Seats Used */
+            seats_used: number;
+            /** Station */
+            station: string;
+            /** Teams */
+            teams: components["schemas"]["TeamRef"][];
+            /** Trip Id */
+            trip_id: string;
+            /** Vehicle Id */
+            vehicle_id: string;
+        };
         /** Unassigned */
         Unassigned: {
             /** Name */
@@ -1710,6 +1833,15 @@ export interface components {
             name: string;
             /** Row Id */
             row_id: string;
+        };
+        /** UnservedOut */
+        UnservedOut: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /** Team Id */
+            team_id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2457,9 +2589,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["TeamArrivalOut"][];
                 };
             };
         };
@@ -2479,9 +2609,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PickupsOut"];
                 };
             };
         };
@@ -2501,9 +2629,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ProposalRefOut"];
+                };
+            };
+        };
+    };
+    replans_logistics_replans_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReplanOut"][];
                 };
             };
         };
@@ -2543,9 +2689,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["ProposalRefOut"];
                 };
             };
         };

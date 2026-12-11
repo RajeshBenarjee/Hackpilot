@@ -11,6 +11,7 @@ import { ApprovalsPage } from "@/pages/approvals";
 import { ArrivalsPage } from "@/pages/arrivals";
 import { AuditPage, SettingsPage } from "@/pages/audit";
 import { LoginPage } from "@/pages/login";
+import { LogisticsPage } from "@/pages/logistics";
 import { OverviewPage } from "@/pages/overview";
 import { RegistrationsPage } from "@/pages/registrations";
 
@@ -71,6 +72,7 @@ export const routes = [
       { path: "approvals", element: <Only roles={admin}><ApprovalsPage /></Only> },
       { path: "registrations", element: <Only roles={admin}><RegistrationsPage /></Only> },
       { path: "arrivals", element: <Only roles={["admin", "coordinator"]}><ArrivalsPage /></Only> },
+      { path: "logistics", element: <Only roles={["admin", "coordinator"]}><LogisticsPage /></Only> },
       { path: "audit", element: <Only roles={admin}><AuditPage /></Only> },
       { path: "settings", element: <Only roles={admin}><SettingsPage /></Only> },
       { path: "*", element: <NotFound /> },

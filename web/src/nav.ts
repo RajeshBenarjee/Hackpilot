@@ -1,4 +1,4 @@
-import { ClipboardCheck, LayoutDashboard, type LucideIcon, ScrollText, Settings, TrainFront, Users } from "lucide-react";
+import { Bus, ClipboardCheck, LayoutDashboard, type LucideIcon, ScrollText, Settings, TrainFront, Users } from "lucide-react";
 import type { Role } from "@/api/session";
 
 export interface NavItem {
@@ -14,6 +14,7 @@ export const NAV: NavItem[] = [
   { to: "/approvals", label: "Approvals", icon: ClipboardCheck, roles: ["admin"] },
   { to: "/registrations", label: "Registrations", icon: Users, roles: ["admin"] },
   { to: "/arrivals", label: "Arrivals", icon: TrainFront, roles: ["admin", "coordinator"] },
+  { to: "/logistics", label: "Logistics", icon: Bus, roles: ["admin", "coordinator"] },
   { to: "/audit", label: "Audit log", icon: ScrollText, roles: ["admin"] },
   { to: "/settings", label: "Settings", icon: Settings, roles: ["admin"] },
 ];

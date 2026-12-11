@@ -8,12 +8,13 @@ only the ``admin`` role may use organizer endpoints.
 
 import hmac
 from collections.abc import Mapping
+from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Security, status
 from fastapi.security import APIKeyHeader
 from pydantic import SecretStr
 
-from hackpilot.core.auth.users import Role
+from hackpilot.core.auth.users import Principal, Role
 from hackpilot.core.auth.web import session_principal
 
 
@@ -62,5 +63,24 @@ def require_signed_in(request: Request, _key: str | None = Security(organizer_ke
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Sign in required")
 
 
+def require_staff(
+    request: Request, _key: str | None = Security(organizer_key_header)
+) -> Principal | None:
+    """Admins and the organizer key (returns None: everything), or a signed-in
+    coordinator (returned, so callers limit the answer to their station)."""
+    principal = session_principal(request)
+    if principal is not None:
+        if principal.role is Role.ADMIN:
+            return None
+        if principal.role is Role.COORDINATOR:
+            return principal
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Organizers and coordinators only")
+    verifier: OrganizerVerifier = request.app.state.organizer_verifier
+    if not verifier.is_authorized(request.headers):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Organizer key missing or invalid")
+    return None
+
+
 OrganizerOnly = Depends(require_organizer)
+StaffDep = Annotated[Principal | None, Depends(require_staff)]
 SignedIn = Depends(require_signed_in)

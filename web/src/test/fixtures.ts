@@ -154,3 +154,49 @@ export function registrationApi(): Record<string, unknown> {
     "GET /analytics/data-quality": quality,
   };
 }
+
+export const roomsPlan: Schemas["RoomsOut"] = {
+  approved: true,
+  guests: 3,
+  beds: 4,
+  rooms: [
+    { room_id: "A101", building: "Block A", floor: "1", gender: "male", capacity: 2, occupants: [{ participant_id: "P2", name: "Ravi Kumar", team_id: "T2" }] },
+    { room_id: "B101", building: "Block B", floor: "1", gender: "female", capacity: 2, occupants: [{ participant_id: "P1", name: "Asha Rao", team_id: "T1" }] },
+  ],
+  unassigned: [{ participant_id: "P3", name: "Meera N", reason: "no female bed left" }],
+};
+
+export const pickupsPlan: Schemas["PickupsOut"] = {
+  approved: true,
+  trips: [
+    { trip_id: "K1", vehicle_id: "V2", station: "Kacheguda", coordinator: "Rohan", pickup_at: "2026-12-20T06:30:00+05:30", teams: [{ team_id: "T1", name: "Byte Ninjas" }], seats_used: 4, capacity: 12 },
+    { trip_id: "S1", vehicle_id: "V1", station: "Secunderabad Junction", coordinator: "Isha", pickup_at: "2026-12-20T10:00:00+05:30", teams: [{ team_id: "T2", name: "Null Crew" }], seats_used: 4, capacity: 4 },
+  ],
+  unserved: [],
+};
+
+export const teamArrivals: Schemas["TeamArrivalOut"][] = [
+  { team_id: "T1", team_name: "Byte Ninjas", station: "Kacheguda", expected: "2026-12-20T06:25:00+05:30", delay_minutes: 20, effective: "2026-12-20T06:45:00+05:30", people: 4, status: "DELAYED" },
+  { team_id: "T2", team_name: "Null Crew", station: "Secunderabad Junction", expected: "2026-12-20T09:50:00+05:30", delay_minutes: 0, effective: "2026-12-20T09:50:00+05:30", people: 4, status: "CONFIRMED" },
+];
+
+export function logisticsApi(): Record<string, unknown> {
+  return {
+    ...adminApi(),
+    "GET /logistics/rooms": roomsPlan,
+    "GET /logistics/pickups": pickupsPlan,
+    "GET /logistics/arrivals": teamArrivals,
+    "GET /logistics/replans": [
+      {
+        proposal_id: "PR-7",
+        title: "Re-plan pickups (Byte Ninjas delayed 20 min)",
+        status: "PENDING",
+        created_at: "2026-12-20T06:00:00+05:30",
+        decided_at: null,
+        decided_by: "",
+        result: "",
+        changes: [{ team_id: "T1", team_name: "Byte Ninjas", before: "V2 at 06:30, Kacheguda", after: "V5 at 07:00, Kacheguda" }],
+      },
+    ],
+  };
+}

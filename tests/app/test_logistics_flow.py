@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from hackpilot.app import AppSettings, HackPilot, build_hackpilot, create_app
 from hackpilot.arrival.config import CallChannel
+from hackpilot.core.auth.setup import DEMO_PASSWORD
 from hackpilot.core.config import Mode
 from hackpilot.core.mail import OutboxMailer
 from tests.fakes import ManualScheduler, RecordingNotifier
@@ -131,6 +132,26 @@ def test_rooms_pickups_and_delay_replan(world: World, client: TestClient) -> Non
     reached = [n for n, m in world.notifier.coordinator if "has reached" in m]
     assert reached and all(reached)
     assert any(e.tag == "pickup-change" for e in world.mailer.sent)
+
+    # Re-plan history: newest first, with readable team names.
+    history = client.get("/logistics/replans").json()
+    assert history[0]["status"] == "EXECUTED" and history[0]["changes"]
+    assert all(c["team_name"] and c["before"] != c["after"] for c in history[0]["changes"])
+    assert {h["status"] for h in history[1:]} <= {"REJECTED"}
+
+    # A signed-in coordinator sees only their station; rooms and history stay admin-only.
+    everyone = client.get("/logistics/pickups").json()["trips"]
+    login = {"email": "coord1@example.org", "password": DEMO_PASSWORD}
+    assert client.post("/auth/login", json=login).status_code == 200
+    station = client.get("/auth/me").json()["station"]
+    mine = client.get("/logistics/pickups").json()["trips"]
+    assert mine == [t for t in everyone if t["station"] == station]
+    assert {a["station"] for a in client.get("/logistics/arrivals").json()} <= {station}
+    assert client.get("/logistics/rooms").status_code == 403
+    assert client.get("/logistics/replans").status_code == 403
+    judge = {"email": "judge01@example.org", "password": DEMO_PASSWORD}
+    assert client.post("/auth/login", json=judge).status_code == 200
+    assert client.get("/logistics/pickups").status_code == 403
 
 
 def test_auto_approve_executes_plans_immediately(tmp_path: Path) -> None:

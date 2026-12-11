@@ -34,10 +34,13 @@ export function useLeaders() {
   });
 }
 
-export function useRooms() {
+export function useRooms(enabled = true) {
+  const { refetchInterval } = useLive();
   return useQuery({
     queryKey: ["logistics", "rooms"],
+    enabled,
     queryFn: () => unwrap(api.GET("/logistics/rooms")),
+    refetchInterval,
   });
 }
 
@@ -192,6 +195,53 @@ export function useProposeInvites() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () => unwrap(api.POST("/bot-invites")),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+// --- Logistics ------------------------------------------------------------------
+
+export type Rooms = Schemas["RoomsOut"];
+export type Pickups = Schemas["PickupsOut"];
+export type Trip = Schemas["TripOut"];
+export type TeamArrival = Schemas["TeamArrivalOut"];
+export type Replan = Schemas["ReplanOut"];
+export type ProposalRef = Schemas["ProposalRefOut"];
+
+export function usePickups() {
+  const { refetchInterval } = useLive();
+  return useQuery({
+    queryKey: ["logistics", "pickups"],
+    queryFn: () => unwrap(api.GET("/logistics/pickups")),
+    refetchInterval,
+  });
+}
+
+export function useTeamArrivals() {
+  const { refetchInterval } = useLive();
+  return useQuery({
+    queryKey: ["logistics", "arrivals"],
+    queryFn: () => unwrap(api.GET("/logistics/arrivals")),
+    refetchInterval,
+  });
+}
+
+export function useReplans(enabled: boolean) {
+  const { refetchInterval } = useLive();
+  return useQuery({
+    queryKey: ["logistics", "replans"],
+    enabled,
+    queryFn: () => unwrap(api.GET("/logistics/replans")),
+    refetchInterval,
+  });
+}
+
+/** Solve rooms or pickups; the plan waits in Approvals unless auto-approve is on. */
+export function usePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (what: "rooms" | "pickups"): Promise<ProposalRef> =>
+      unwrap(api.POST(what === "rooms" ? "/logistics/rooms/plan" : "/logistics/pickups/plan")),
     onSettled: () => qc.invalidateQueries(),
   });
 }

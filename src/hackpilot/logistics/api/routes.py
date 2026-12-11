@@ -4,13 +4,23 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
-from hackpilot.core.api_auth import OrganizerOnly
+from hackpilot.core.api_auth import OrganizerOnly, StaffDep
 from hackpilot.core.proposals import Proposal
-from hackpilot.logistics.api.schemas import RoomsOut
+from hackpilot.core.proposals.api import ProposalRefOut
+from hackpilot.logistics.api.schemas import (
+    ChangeOut,
+    PickupsOut,
+    ReplanOut,
+    RoomsOut,
+    TeamArrivalOut,
+    TeamRef,
+    TripOut,
+    UnservedOut,
+)
 from hackpilot.logistics.container import LogisticsContainer
 from hackpilot.logistics.domain import NoPlanError
 
-router = APIRouter(prefix="/logistics", tags=["logistics"], dependencies=[OrganizerOnly])
+router = APIRouter(prefix="/logistics", tags=["logistics"])
 
 
 def get_logistics(request: Request) -> LogisticsContainer:
@@ -21,27 +31,34 @@ def get_logistics(request: Request) -> LogisticsContainer:
 LogisticsDep = Annotated[LogisticsContainer, Depends(get_logistics)]
 
 
-def proposal_out(p: Proposal) -> dict[str, Any]:
-    return {
-        "proposal_id": p.id,
-        "kind": p.kind,
-        "title": p.title,
-        "summary": p.summary,
-        "status": p.status.value,
-        "result": p.result,
-        "error": p.error,
-    }
+def proposal_out(p: Proposal) -> ProposalRefOut:
+    return ProposalRefOut(
+        proposal_id=p.id,
+        kind=p.kind,
+        title=p.title,
+        summary=p.summary,
+        status=p.status,
+        result=p.result,
+        error=p.error,
+    )
 
 
-@router.post("/rooms/plan", summary="Solve room allocation and propose it")
-def plan_rooms(logistics: LogisticsDep) -> dict[str, Any]:
+@router.post(
+    "/rooms/plan", summary="Solve room allocation and propose it", dependencies=[OrganizerOnly]
+)
+def plan_rooms(logistics: LogisticsDep) -> ProposalRefOut:
     try:
         return proposal_out(logistics.rooms.propose())
     except NoPlanError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
-@router.get("/rooms", summary="The approved room plan (by room)", response_model=RoomsOut)
+@router.get(
+    "/rooms",
+    summary="The approved room plan (by room)",
+    response_model=RoomsOut,
+    dependencies=[OrganizerOnly],
+)
 def rooms(logistics: LogisticsDep) -> dict[str, Any]:
     plan = logistics.rooms.current()
     contacts = logistics.data.contacts()
@@ -79,53 +96,86 @@ def rooms(logistics: LogisticsDep) -> dict[str, Any]:
     }
 
 
-@router.post("/pickups/plan", summary="Solve station pickups and propose them")
-def plan_pickups(logistics: LogisticsDep) -> dict[str, Any]:
+@router.post(
+    "/pickups/plan", summary="Solve station pickups and propose them", dependencies=[OrganizerOnly]
+)
+def plan_pickups(logistics: LogisticsDep) -> ProposalRefOut:
     try:
         return proposal_out(logistics.pickups.propose())
     except NoPlanError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
-@router.get("/pickups", summary="The approved pickup plan")
-def pickups(logistics: LogisticsDep) -> dict[str, Any]:
+@router.get("/pickups", summary="The approved pickup plan (a coordinator: their station)")
+def pickups(logistics: LogisticsDep, viewer: StaffDep) -> PickupsOut:
     plan = logistics.pickups.current()
     names = logistics.data.team_names()
     coordinators = logistics.data.coordinators()
-    return {
-        "approved": plan is not None,
-        "trips": [
-            {
-                "trip_id": t.trip_id,
-                "vehicle_id": t.vehicle_id,
-                "station": t.station,
-                "coordinator": coordinators.get(t.station, ""),
-                "pickup_at": t.pickup_at.isoformat(),
-                "teams": [{"team_id": i, "name": names.get(i, i)} for i in t.team_ids],
-                "seats_used": t.seats_used,
-                "capacity": t.capacity,
-            }
-            for t in (plan.trips if plan else ())
+    mine = viewer.station if viewer is not None else None
+    trips = [t for t in (plan.trips if plan else ()) if mine is None or t.station == mine]
+    unserved = list(plan.unserved if plan else ())
+    if mine is not None:
+        here = {a.team_id for a in logistics.data.arrivals() if a.station == mine}
+        unserved = [u for u in unserved if u.id in here]
+    return PickupsOut(
+        approved=plan is not None,
+        trips=[
+            TripOut(
+                trip_id=t.trip_id,
+                vehicle_id=t.vehicle_id,
+                station=t.station,
+                coordinator=coordinators.get(t.station, ""),
+                pickup_at=t.pickup_at.isoformat(),
+                teams=[TeamRef(team_id=i, name=names.get(i, i)) for i in t.team_ids],
+                seats_used=t.seats_used,
+                capacity=t.capacity,
+            )
+            for t in trips
         ],
-        "unserved": [
-            {"team_id": u.id, "name": names.get(u.id, u.id), "reason": u.reason}
-            for u in (plan.unserved if plan else ())
+        unserved=[
+            UnservedOut(team_id=u.id, name=names.get(u.id, u.id), reason=u.reason) for u in unserved
         ],
-    }
+    )
 
 
-@router.get("/arrivals", summary="Team arrivals as logistics sees them (with reported delays)")
-def arrivals(logistics: LogisticsDep) -> list[dict[str, Any]]:
+@router.get("/arrivals", summary="Team arrivals with reported delays (a coordinator: theirs)")
+def arrivals(logistics: LogisticsDep, viewer: StaffDep) -> list[TeamArrivalOut]:
     return [
-        {
-            "team_id": a.team_id,
-            "team_name": a.team_name,
-            "station": a.station,
-            "expected": a.expected.isoformat() if a.expected else "",
-            "delay_minutes": a.delay_minutes,
-            "effective": a.effective.isoformat() if a.effective else "",
-            "people": a.people,
-            "status": a.status,
-        }
+        TeamArrivalOut(
+            team_id=a.team_id,
+            team_name=a.team_name,
+            station=a.station,
+            expected=a.expected.isoformat() if a.expected else "",
+            delay_minutes=a.delay_minutes,
+            effective=a.effective.isoformat() if a.effective else "",
+            people=a.people,
+            status=a.status,
+        )
         for a in logistics.data.arrivals()
+        if viewer is None or a.station == viewer.station
+    ]
+
+
+@router.get(
+    "/replans",
+    summary="Pickup re-plans caused by delays, newest first",
+    dependencies=[OrganizerOnly],
+)
+def replans(logistics: LogisticsDep) -> list[ReplanOut]:
+    names = logistics.data.team_names()
+    return [
+        ReplanOut(
+            proposal_id=p.id,
+            title=p.title,
+            status=p.status.value,
+            created_at=p.created_at.isoformat(),
+            decided_at=p.decided_at.isoformat() if p.decided_at else None,
+            decided_by=p.decided_by,
+            result=p.result,
+            changes=[
+                ChangeOut(team_id=t, team_name=names.get(t, t), before=b, after=a)
+                for t, b, a in p.payload.get("changes", [])
+            ],
+        )
+        for p in logistics.pickups.replans()
     ]

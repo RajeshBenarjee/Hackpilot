@@ -175,6 +175,11 @@ class PickupService:
             f"emailed {sent} leaders"
         )
 
+    def replans(self) -> list[Proposal]:
+        """Every pickup re-plan proposal, newest first (pending, approved or rejected)."""
+        found = [p for p in self._proposals.find() if p.kind == REPLAN_KIND]
+        return sorted(found, key=lambda p: p.created_at, reverse=True)
+
     def current(self) -> PickupPlan | None:
         return self._store.load_pickups()
 
