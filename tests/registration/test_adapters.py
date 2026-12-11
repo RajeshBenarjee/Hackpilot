@@ -1,0 +1,195 @@
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository
+from hackpilot.core.ports import RepositoryError
+from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS
+from hackpilot.core.sheets.worksheet import InMemoryWorksheet
+from hackpilot.registration.adapters.catalog_csv import load_catalogs, station_modes
+from hackpilot.registration.adapters.records import record_to_participant, record_to_team
+from hackpilot.registration.adapters.sheet_stores import (
+    SheetFormSource,
+    SheetLeaderBoard,
+    SheetParticipantStore,
+    SheetRawRegistrationStore,
+)
+from hackpilot.registration.domain import RawRegistration, UploadError, clean, parse_upload
+from hackpilot.registration.domain.leaders import LeaderRow
+from tests.registration.helpers import CATALOGS, RULES, raw, row
+
+IST = ZoneInfo("Asia/Kolkata")
+
+
+def test_raw_store_appends_new_ids_only_and_keeps_every_column() -> None:
+    ws = InMemoryWorksheet()
+    store = SheetRawRegistrationStore(ws)
+    a = RawRegistration("F00002", "form", "t1", {"Full Name": "Asha", "Email Address": "a@x.io"})
+    b = RawRegistration("U-1", "upload", "t2", {"name": "Ravi", "city": "Pune"})
+    assert store.append_raw([a, b, a]) == 2
+    assert store.append_raw([a]) == 0
+    assert ws.get_all_values()[0] == [
+        "raw_id",
+        "origin",
+        "received_at",
+        "Full Name",
+        "Email Address",
+        "name",
+        "city",
+    ]
+    assert store.list_raw() == [a, b]  # blanks from other sources' columns are dropped
+
+
+def test_form_source_gives_stable_row_ids() -> None:
+    ws = InMemoryWorksheet(
+        [
+            ["Timestamp", "Full Name"],
+            ["2026-11-01 10:00:00", "Asha"],
+            ["", ""],
+            ["2026-11-02 10:00:00", "Ravi"],
+        ]
+    )
+    rows = SheetFormSource(ws).fetch()
+    assert [(r.raw_id, r.received_at, r.data["Full Name"]) for r in rows] == [
+        ("F00002", "2026-11-01 10:00:00", "Asha"),
+        ("F00004", "2026-11-02 10:00:00", "Ravi"),
+    ]
+
+
+def test_participant_store_round_trips() -> None:
+    result = clean(
+        [
+            raw(row()),
+            raw(
+                row(
+                    name="ravi",
+                    email="r@example.com",
+                    phone="",
+                    role="member",
+                    arrival_time="",
+                    arrival_station="",
+                )
+            ),
+        ],
+        CATALOGS,
+        RULES,
+    )
+    store = SheetParticipantStore(InMemoryWorksheet(), InMemoryWorksheet())
+    store.save(result.participants, result.teams)
+    assert tuple(store.participants()) == result.participants
+    assert tuple(store.teams()) == result.teams
+    store.save(result.participants[:1], ())
+    assert len(store.participants()) == 1 and store.teams() == []
+
+
+def test_malformed_records_raise_repository_errors() -> None:
+    with pytest.raises(RepositoryError, match="participant"):
+        record_to_participant({"id": "P1", "gender": "robot"})
+    with pytest.raises(RepositoryError, match="team"):
+        record_to_team({"team_id": "T1", "size": "four"})
+    with pytest.raises(RepositoryError):
+        record_to_participant({"name": "no id"})
+
+
+def leader(row_id: str = "T001", **kw: object) -> LeaderRow:
+    fields: dict[str, object] = {
+        "row_id": row_id,
+        "leader_name": "Asha Rao",
+        "phone": "+919876543210",
+        "group_name": "Byte Me",
+        "mode": "train",
+        "station": "Secunderabad Junction",
+        "expected_arrival": datetime(2026, 12, 20, 9, 30, tzinfo=IST),
+    }
+    return LeaderRow(**(fields | kw))  # type: ignore[arg-type]
+
+
+def test_leader_board_inserts_then_reruns_without_writes() -> None:
+    ws = InMemoryWorksheet()
+    board = SheetLeaderBoard(ws)
+    first = board.upsert([leader("T001"), leader("T002", leader_name="Ravi")])
+    assert (first.inserted, first.updated, first.unchanged, first.writes) == (2, 0, 0, 1)
+    values = ws.get_all_values()
+    assert tuple(values[0]) == LEADERS_COLUMNS
+    record = dict(zip(values[0], values[1], strict=True))
+    assert record["status"] == "PENDING" and record["attempts"] == "0" and record["reached"] == "no"
+    assert record["expected_arrival"] == "2026-12-20 09:30"
+    writes_before = ws.update_count
+    again = board.upsert([leader("T001"), leader("T002", leader_name="Ravi")])
+    assert (again.inserted, again.updated, again.unchanged, again.writes) == (0, 0, 2, 0)
+    assert ws.update_count == writes_before
+    leaders = GoogleSheetRepository(ws).list_all()  # arrival can read every synced row
+    assert [(x.row_id, x.name, x.mode.value) for x in leaders] == [
+        ("T001", "Asha Rao", "train"),
+        ("T002", "Ravi", "train"),
+    ]
+
+
+def test_leader_board_updates_only_registration_columns() -> None:
+    ws = InMemoryWorksheet()
+    board = SheetLeaderBoard(ws)
+    board.upsert([leader()])
+    repo = GoogleSheetRepository(ws)
+    called = repo.get("T001").start_call()
+    repo.update(called)  # arrival: status CALLING, attempts 1
+    header = ws.get_all_values()[0]
+    coordinator_col = header.index("coordinator")
+    ws.update(
+        range_name=f"{chr(65 + coordinator_col)}2:{chr(65 + coordinator_col)}2",
+        values=[["Priya Sharma"]],
+        value_input_option="RAW",
+    )  # a human assigns a coordinator
+
+    result = board.upsert([leader(station="Kacheguda", phone="+919123456780")])
+    assert (result.updated, result.writes) == (1, 2)  # phone and station: two separate runs
+    after = repo.get("T001")
+    assert (after.station, after.phone) == ("Kacheguda", "+919123456780")
+    assert (after.status.value, after.attempts, after.coordinator) == ("CALLING", 1, "Priya Sharma")
+
+
+def test_upload_parsing() -> None:
+    text = "﻿Full Name,Email\nAsha,a@x.io\n,\nAsha,a@x.io\nRavi,r@x.io\n"
+    rows = parse_upload(text, "2026-11-01T00:00:00")
+    assert [r.data for r in rows] == [
+        {"Full Name": "Asha", "Email": "a@x.io"},
+        {"Full Name": "Asha", "Email": "a@x.io"},
+        {"Full Name": "Ravi", "Email": "r@x.io"},
+    ]
+    assert len({r.raw_id for r in rows}) == 3  # identical rows still get distinct ids
+    assert [r.raw_id for r in parse_upload(text, "later")] == [r.raw_id for r in rows]
+    assert {r.origin for r in rows} == {"upload"}
+    with pytest.raises(UploadError):
+        parse_upload("", "now")
+    with pytest.raises(UploadError):
+        parse_upload(" , \n1,2\n", "now")
+
+
+def test_upload_ignores_cells_beyond_the_header() -> None:
+    rows = parse_upload("name,email\nAsha,a@x.io,extra\n", "now")
+    assert rows[0].data == {"name": "Asha", "email": "a@x.io"}
+
+
+def test_catalog_loader(tmp_path: Path) -> None:
+    (tmp_path / "stations.csv").write_text(
+        "name,mode,aliases\nSecunderabad Junction,train,SC| Secunderabad \n,bus,\n",
+        encoding="utf-8",
+    )
+    catalogs = load_catalogs(tmp_path)
+    (sc,) = catalogs.stations
+    assert (sc.name, sc.aliases, dict(sc.attrs)) == (
+        "Secunderabad Junction",
+        ("SC", "Secunderabad"),
+        {"mode": "train"},
+    )
+    assert catalogs.colleges == ()  # missing file
+    assert station_modes(catalogs) == {"Secunderabad Junction": "train"}
+
+
+def test_project_catalogs_load() -> None:
+    from hackpilot.core.paths import PROJECT_ROOT
+
+    catalogs = load_catalogs(PROJECT_ROOT / "data" / "catalogs")
+    assert len(catalogs.colleges) >= 15 and len(catalogs.stations) >= 5
+    assert set(station_modes(catalogs).values()) == {"train", "bus"}

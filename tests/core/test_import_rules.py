@@ -2,8 +2,8 @@
 
 * ``hackpilot.core`` imports no feature.
 * A feature (``hackpilot.<name>``, anything but ``core``) imports only itself and core.
-* ``hackpilot/__init__.py`` and ``hackpilot/__main__.py`` are the composition entry
-  points and may import anything.
+* ``hackpilot/app.py`` (the composition root) and the ``__init__``/``__main__`` entry
+  points may import anything.
 """
 
 import ast
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 PACKAGE_DIR = Path(__file__).resolve().parents[2] / "src" / "hackpilot"
-ENTRY_POINTS = {"__init__", "__main__"}
+ENTRY_POINTS = {"__init__", "__main__", "app"}
 
 
 def module_name(path: Path) -> str:

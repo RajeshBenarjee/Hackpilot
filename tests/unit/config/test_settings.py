@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from hackpilot.app import AppSettings
 from hackpilot.arrival.config import ArrivalSettings, SpeechBackend
 from hackpilot.arrival.container import build_policy
 from hackpilot.core.config import Mode
@@ -53,7 +54,7 @@ def test_env_example_lists_every_setting() -> None:
         for line in example.read_text(encoding="utf-8").splitlines()
         if "=" in line and not line.lstrip().startswith("#")
     }
-    assert {name.upper() for name in ArrivalSettings.model_fields} == keys
+    assert {name.upper() for name in AppSettings.model_fields} == keys
 
 
 def test_build_policy_uses_settings() -> None:
@@ -64,7 +65,7 @@ def test_build_policy_uses_settings() -> None:
 def test_copied_env_example_loads_with_blank_secrets_as_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    for name in ArrivalSettings.model_fields:
+    for name in AppSettings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
     example = Path(__file__).resolve().parents[3] / ".env.example"
     s = ArrivalSettings(_env_file=example)

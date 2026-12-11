@@ -2,16 +2,14 @@
 
 import uvicorn
 
-from hackpilot.arrival.api.app import create_app
-from hackpilot.arrival.config import load_settings
-from hackpilot.arrival.container import build_container
+from hackpilot.app import build_hackpilot, create_app, load_app_settings
 from hackpilot.core.logging_setup import configure_logging
 
 
 def main() -> None:
-    settings = load_settings()
+    settings = load_app_settings()
     configure_logging(settings)
-    app = create_app(build_container(settings))
+    app = create_app(build_hackpilot(settings))
     uvicorn.run(app, host="127.0.0.1", port=8000, log_config=None)
 
 

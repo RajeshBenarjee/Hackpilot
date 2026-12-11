@@ -25,8 +25,11 @@ class Match:
 class CanonicalMatcher:
     """``match("Osmania Univ")`` -> the "Osmania University" entry, or ``None``.
 
-    ``threshold`` is a rapidfuzz WRatio score (0-100); ``fuzzy=False`` allows
-    only exact name/alias matches (case and punctuation ignored).
+    ``threshold`` is a rapidfuzz ``ratio`` score (0-100): plain edit similarity,
+    so typos match but unrelated names sharing a word ("... University") do not
+    (WRatio's partial matching mapped "Stanford University" to a catalog college).
+    Abbreviations belong in the catalog's aliases. ``fuzzy=False`` allows only
+    exact name/alias matches (case and punctuation ignored).
     """
 
     def __init__(
@@ -48,7 +51,7 @@ class CanonicalMatcher:
             return Match(self._by_key[key], 100.0, exact=True)
         if not self._fuzzy or not self._keys:
             return None
-        best = process.extractOne(key, self._keys, scorer=fuzz.WRatio, score_cutoff=self._threshold)
+        best = process.extractOne(key, self._keys, scorer=fuzz.ratio, score_cutoff=self._threshold)
         if best is None:
             return None
         choice, score, _ = best

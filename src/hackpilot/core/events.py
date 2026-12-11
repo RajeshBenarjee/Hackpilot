@@ -87,3 +87,13 @@ class LeaderStatusChanged(DomainEvent):
     new_status: str
     eta: str | None
     delay_minutes: int | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class RegistrationsUpdated(DomainEvent):
+    """Registration re-cleaned its data (counts only; no personal data)."""
+
+    new_raw_rows: int
+    participants: int
+    teams: int
+    rejected: int

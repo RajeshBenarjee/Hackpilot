@@ -1,0 +1,111 @@
+"""Composition root: the only module that imports every feature.
+
+One spreadsheet (in-memory in fake mode, the Google Sheet in live mode), one
+event bus and one proposal service are shared by all features. Features talk
+only through those: registration writes team leaders into the ``Leaders`` tab
+and arrival calls whoever is in it.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Any
+
+from fastapi import FastAPI
+
+from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository
+from hackpilot.arrival.api.routes import router as arrival_router
+from hackpilot.arrival.api.talk_routes import router as talk_router
+from hackpilot.arrival.config import ArrivalSettings
+from hackpilot.arrival.container import Container as ArrivalContainer
+from hackpilot.arrival.container import build_container as build_arrival
+from hackpilot.core.api_auth import OrganizerVerifier
+from hackpilot.core.config import Mode
+from hackpilot.core.events import EventBus, InMemoryEventBus
+from hackpilot.core.proposals import ProposalService
+from hackpilot.core.proposals.api import router as proposals_router
+from hackpilot.core.proposals.sheet import SheetAuditLog, SheetProposalRepository
+from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS
+from hackpilot.core.sheets.spreadsheet import Spreadsheet
+from hackpilot.core.sheets.table import SheetTable
+from hackpilot.core.wiring import open_spreadsheet
+from hackpilot.registration.api.routes import analytics_router
+from hackpilot.registration.api.routes import router as registration_router
+from hackpilot.registration.config import RegistrationSettings
+from hackpilot.registration.container import RegistrationContainer, build_registration
+
+
+class AppSettings(ArrivalSettings, RegistrationSettings):
+    """Every feature's settings, read from one ``.env``."""
+
+
+def load_app_settings() -> AppSettings:
+    return AppSettings()
+
+
+@dataclass(frozen=True)
+class HackPilot:
+    settings: AppSettings
+    spreadsheet: Spreadsheet
+    events: EventBus
+    proposals: ProposalService
+    arrival: ArrivalContainer
+    registration: RegistrationContainer
+
+
+def build_hackpilot(
+    settings: AppSettings,
+    *,
+    spreadsheet: Spreadsheet | None = None,
+    events: EventBus | None = None,
+    **arrival_overrides: Any,
+) -> HackPilot:
+    """Wire every feature. ``arrival_overrides`` go to arrival's ``build_container``
+    (e.g. ``notifier=``, ``scheduler=`` in tests)."""
+    spreadsheet = spreadsheet or open_spreadsheet(settings)
+    events = events or InMemoryEventBus()
+
+    leaders_tab = spreadsheet.worksheet(settings.google_worksheet_name)
+    SheetTable(leaders_tab, LEADERS_COLUMNS).ensure_header()  # arrival needs the header
+
+    proposals = ProposalService(
+        SheetProposalRepository(spreadsheet.worksheet(settings.proposals_tab)),
+        SheetAuditLog(spreadsheet.worksheet(settings.audit_log_tab)),
+        auto_approve=settings.auto_approve,
+    )
+    arrival = build_arrival(
+        settings,
+        repository=GoogleSheetRepository(leaders_tab),
+        events=events,
+        **arrival_overrides,
+    )
+    registration = build_registration(settings, spreadsheet, events=events)
+    return HackPilot(settings, spreadsheet, events, proposals, arrival, registration)
+
+
+def create_app(hackpilot: HackPilot) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        hackpilot.arrival.start_background()
+        try:
+            yield
+        finally:
+            hackpilot.arrival.close()
+
+    settings = hackpilot.settings
+    app = FastAPI(title="HackPilot", lifespan=lifespan)
+    app.state.container = hackpilot.arrival  # arrival routes read this name
+    app.state.registration = hackpilot.registration
+    app.state.proposals = hackpilot.proposals
+    app.state.organizer_verifier = OrganizerVerifier(
+        settings.organizer_api_key, allow_without_key=settings.mode is Mode.FAKE
+    )
+    for router in (
+        arrival_router,
+        talk_router,
+        registration_router,
+        analytics_router,
+        proposals_router,
+    ):
+        app.include_router(router)
+    return app

@@ -19,6 +19,7 @@ from hackpilot.registration.domain.entities import (
 )
 from hackpilot.registration.domain.exceptions import InvalidRulesError, RegistrationDomainError
 from hackpilot.registration.domain.matching import CanonicalMatcher, match_key
+from hackpilot.registration.domain.upload import UploadError, parse_upload
 
 __all__ = [
     "REJECTING_ISSUES",
@@ -38,8 +39,10 @@ __all__ = [
     "RejectedRow",
     "Role",
     "Team",
+    "UploadError",
     "assign_team_ids",
     "clean",
     "match_key",
+    "parse_upload",
     "team_key",
 ]

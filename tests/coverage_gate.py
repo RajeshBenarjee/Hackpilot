@@ -6,6 +6,7 @@ once pytest-cov has finished:
 
 * ``hackpilot/core``                         >= CORE_FLOOR
 * every feature's ``domain/`` + ``services/`` >= FEATURE_FLOOR
+  (except UI-only packages in EXEMPT_FEATURES)
 
 Features are discovered (every ``hackpilot`` subpackage except ``core``), so a
 new module is gated as soon as it exists. A failed floor fails the run the
@@ -21,6 +22,8 @@ import pytest
 
 CORE_FLOOR = 90.0
 FEATURE_FLOOR = 95.0
+# UI-only packages, exempt by the spec (still type-checked and linted).
+EXEMPT_FEATURES = frozenset({"dashboard"})
 PACKAGE_DIR = Path(__file__).resolve().parents[1] / "src" / "hackpilot"
 _RESULTS = pytest.StashKey[list[tuple["Floor", float | None]]]()
 
@@ -35,7 +38,9 @@ class Floor:
 def floors(package_dir: Path = PACKAGE_DIR) -> list[Floor]:
     found = [Floor("core", ("*/hackpilot/core/*",), CORE_FLOOR)]
     for path in sorted(package_dir.iterdir()):
-        if path.name == "core" or not (path / "__init__.py").exists():
+        if path.name == "core" or path.name in EXEMPT_FEATURES:
+            continue
+        if not (path / "__init__.py").exists():
             continue
         found.append(
             Floor(
