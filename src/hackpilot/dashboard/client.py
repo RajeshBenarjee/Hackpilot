@@ -136,3 +136,29 @@ class HackPilotClient:
     def logistics_arrivals(self) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = self._call("GET", "/logistics/arrivals")
         return result
+
+    # judging
+    def plan_panels(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/judging/panels/plan")
+        return result
+
+    def panels(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("GET", "/judging/panels")
+        return result
+
+    def judging_progress(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("GET", "/judging/progress")
+        return result
+
+    def simulate_judges(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/judging/simulate")
+        return result
+
+    def leaderboard(self, track: str | None = None) -> dict[str, Any]:
+        params = {"track": track} if track else {}
+        result: dict[str, Any] = self._call("GET", "/judging/leaderboard", params=params)
+        return result
+
+    def publish_results(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/judging/results/publish")
+        return result

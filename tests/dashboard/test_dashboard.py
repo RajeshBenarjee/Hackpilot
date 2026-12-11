@@ -96,7 +96,7 @@ def test_dashboard_renders_with_data(fake_api: TestClient) -> None:
     at = AppTest.from_file(str(SCRIPT), default_timeout=30).run()
     assert not at.exception
     assert [m.value for m in at.metric][:2] == ["100", "25"]
-    assert len(at.tabs) == 7
+    assert len(at.tabs) == 8
     warnings = [w.value for w in at.warning]
     assert any("Team T007" in w and "no leader" in w for w in warnings)
     assert any("Team T013" in w and "2 leaders" in w for w in warnings)
@@ -137,6 +137,27 @@ def test_dashboard_logistics_tab(fake_api: TestClient) -> None:
     warnings = [w.value for w in at.warning]
     assert sum("no female bed left" in w for w in warnings) == 3
     assert len(at.dataframe) >= 2
+
+
+def test_dashboard_judging_tab(fake_api: TestClient) -> None:
+    fake_api.post("/registration/ingest-form")
+    at = AppTest.from_file(str(SCRIPT), default_timeout=90).run()
+    assert any("No approved panel plan yet" in c.value for c in at.caption)
+    (plan,) = [b for b in at.button if b.label.startswith("Plan panels")]
+    plan.click().run()
+    assert not at.exception
+    for p in fake_api.get("/proposals", params={"status": "PENDING"}).json():
+        fake_api.post(f"/proposals/{p['id']}/approve", json={"by": "t"})
+    at.run()
+    (simulate,) = [b for b in at.button if b.label.startswith("Simulate judges")]
+    simulate.click().run()
+    assert not at.exception and any("100 scores submitted" in i.value for i in at.info)
+    assert any("Tied ranks" in w.value for w in at.warning)
+    at.selectbox[0].select("AI/ML").run()
+    assert not at.exception
+    (publish,) = [b for b in at.button if b.label.startswith("Publish results")]
+    publish.click().run()
+    assert any("Winner" in i.value for i in at.info)
 
 
 def test_dashboard_invite_button_creates_a_proposal(fake_api: TestClient) -> None:

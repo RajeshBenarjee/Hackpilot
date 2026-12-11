@@ -244,6 +244,49 @@ def logistics(client: HackPilotClient) -> None:
         st.dataframe(pd.DataFrame(client.logistics_arrivals()))
 
 
+def judging(client: HackPilotClient) -> None:
+    left, mid, right = st.columns(3)
+    if left.button("Plan panels (CP-SAT, creates a Proposal)"):
+        p = client.plan_panels()
+        left.info(f"{p['status']}: {p['summary']}")
+    if mid.button("Simulate judges (fake mode)"):
+        mid.info(f"{client.simulate_judges()['submitted']} scores submitted")
+    if right.button("Publish results (creates a Proposal)"):
+        right.info(client.publish_results()["summary"])
+    panels = client.panels()
+    if not panels["approved"]:
+        st.caption("No approved panel plan yet.")
+    else:
+        for panel in panels["panels"]:
+            st.markdown(f"**{panel['room']}** · judges {', '.join(panel['judges'])}")
+            st.dataframe(
+                pd.DataFrame(
+                    [
+                        {"start": x["start"][11:16], "end": x["end"][11:16], "team": x["team_id"]}
+                        for x in panel["slots"]
+                    ]
+                )
+            )
+        st.caption(f"{len(panels['conflicts_avoided'])} conflict-of-interest pairs kept apart.")
+    progress = client.judging_progress()
+    if progress["expected"]:
+        st.progress(progress["submitted"] / progress["expected"])
+        st.caption(f"{progress['submitted']} of {progress['expected']} scores in")
+    board = client.leaderboard()
+    if board["overall"]:
+        track = st.selectbox("Leaderboard", ["Overall", *board["tracks"]])
+        rows = board["overall"] if track == "Overall" else client.leaderboard(track)["overall"]
+        frame = pd.DataFrame(rows)
+        frame["rank"] = [f"{r['rank']}=" if r["tied"] else str(r["rank"]) for r in rows]
+        st.dataframe(frame[["rank", "team_name", "track", "score", "raw", "judges"]])
+        tied = sorted({r["rank"] for r in rows if r["tied"]})
+        if tied:
+            st.warning(f"Tied ranks {tied}: shared, no automatic tie-break.")
+        st.subheader("Judges (raw means: harsh vs lenient)")
+        judges = pd.DataFrame(board["judges"])
+        st.bar_chart(judges.set_index("judge_id")["mean"])
+
+
 def sidebar(client: HackPilotClient) -> None:
     st.sidebar.header("Data")
     if st.sidebar.button("Pull Google Form responses"):
@@ -282,6 +325,7 @@ def main() -> None:
                 "Live arrivals",
                 "Promotion",
                 "Logistics",
+                "Judging",
             ]
         )
         with tabs[0]:
@@ -298,6 +342,8 @@ def main() -> None:
             promotion(client)
         with tabs[6]:
             logistics(client)
+        with tabs[7]:
+            judging(client)
     except ApiError as exc:
         st.error(str(exc))
 

@@ -36,6 +36,10 @@ from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.wiring import build_llm, build_mailer, open_spreadsheet
 from hackpilot.dashboard.config import DashboardSettings
+from hackpilot.judging.api.routes import public_router as judging_public_router
+from hackpilot.judging.api.routes import router as judging_router
+from hackpilot.judging.config import JudgingSettings
+from hackpilot.judging.container import JudgingContainer, build_judging
 from hackpilot.logistics.api.routes import router as logistics_router
 from hackpilot.logistics.config import LogisticsSettings
 from hackpilot.logistics.container import LogisticsContainer, build_logistics
@@ -53,6 +57,7 @@ class AppSettings(
     RegistrationSettings,
     PromotionSettings,
     LogisticsSettings,
+    JudgingSettings,
     DashboardSettings,
 ):
     """Every feature's settings, read from one ``.env``."""
@@ -72,6 +77,7 @@ class HackPilot:
     registration: RegistrationContainer
     promotion: PromotionContainer
     logistics: LogisticsContainer
+    judging: JudgingContainer
     mailer: Mailer
 
 
@@ -128,6 +134,14 @@ def build_hackpilot(
         events=events,
         export_dir=artifacts_dir / "logistics" if artifacts_dir else None,
     )
+    judging = build_judging(
+        settings,
+        spreadsheet,
+        proposals,
+        mailer=mailer,
+        notifier=arrival.notifier,
+        export_dir=artifacts_dir / "judging" if artifacts_dir else None,
+    )
     return HackPilot(
         settings,
         spreadsheet,
@@ -137,6 +151,7 @@ def build_hackpilot(
         registration,
         promotion,
         logistics,
+        judging,
         mailer,
     )
 
@@ -159,6 +174,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
     app.state.proposals = hackpilot.proposals
     app.state.promotion = hackpilot.promotion
     app.state.logistics = hackpilot.logistics
+    app.state.judging = hackpilot.judging
     app.state.organizer_verifier = OrganizerVerifier(
         settings.organizer_api_key, allow_without_key=settings.mode is Mode.FAKE
     )
@@ -170,6 +186,8 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
         analytics_router,
         promotion_router,
         logistics_router,
+        judging_router,
+        judging_public_router,
         proposals_router,
     ):
         app.include_router(router)
