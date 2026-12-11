@@ -6,10 +6,15 @@ so the two can never drift apart.
 ``expected_arrival`` and ``last_updated`` are stored as naive
 ``YYYY-MM-DD HH:MM`` strings and interpreted in :data:`SHEET_TIMEZONE`.
 ``reached`` is stored as ``"yes"`` / ``"no"``.
+
+The column names, timezone and datetime format are the shared contract in
+:mod:`hackpilot.core.sheets.leaders_tab` (registration writes this tab too).
 """
 
-SHEET_TIMEZONE = "Asia/Kolkata"
-DATETIME_FORMAT = "%Y-%m-%d %H:%M"
+from hackpilot.core.sheets.leaders_tab import LEADERS_DATETIME_FORMAT, LEADERS_TIMEZONE
+
+SHEET_TIMEZONE = LEADERS_TIMEZONE
+DATETIME_FORMAT = LEADERS_DATETIME_FORMAT
 YES = "yes"
 NO = "no"
 

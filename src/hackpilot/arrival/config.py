@@ -41,7 +41,6 @@ class ArrivalSettings(CoreSettings):
     # Extra time granted once when a call is in progress at the response deadline.
     call_in_progress_grace_seconds: float = Field(default=900, gt=0)
 
-    nvidia_api_key: SecretStr | None = None
     speech_backend: SpeechBackend = SpeechBackend.NEMOTRON
 
 

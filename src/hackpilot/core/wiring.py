@@ -8,8 +8,10 @@ import httpx
 
 from hackpilot.core.config import CoreSettings, Mode
 from hackpilot.core.console_notifier import ConsoleNotifier
-from hackpilot.core.ports import Notifier, NotifierError, RepositoryError
+from hackpilot.core.llm import FakeLLM, LLMPort, NimLLM
+from hackpilot.core.ports import LLMError, Notifier, NotifierError, RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
+from hackpilot.core.sheets.spreadsheet import GspreadSpreadsheet, InMemorySpreadsheet, Spreadsheet
 from hackpilot.core.telegram.bot_api import TelegramApiError, TelegramBot, TelegramBotApi
 from hackpilot.core.telegram.console_bot import ConsoleTelegramBot
 from hackpilot.core.telegram.notifier import TelegramNotifier
@@ -37,6 +39,37 @@ def open_worksheet(settings: CoreSettings) -> GspreadWorksheet:
         detail = str(exc) or str(exc.__cause__) or type(exc).__name__
         raise RepositoryError(f"Cannot open the Google Sheet: {detail}") from exc
     return GspreadWorksheet(worksheet)
+
+
+def open_spreadsheet(settings: CoreSettings) -> Spreadsheet:
+    """Fake mode: an empty in-memory spreadsheet. Live: the Google Sheet GOOGLE_SHEET_ID."""
+    if settings.mode is Mode.FAKE:
+        return InMemorySpreadsheet()
+    import gspread
+
+    if not settings.google_sheet_id:
+        raise RepositoryError("GOOGLE_SHEET_ID is not set")
+    try:
+        client = gspread.service_account(filename=str(settings.google_creds_path))
+        spreadsheet = client.open_by_key(settings.google_sheet_id)
+    except (OSError, ValueError, gspread.exceptions.GSpreadException) as exc:
+        detail = str(exc) or str(exc.__cause__) or type(exc).__name__
+        raise RepositoryError(f"Cannot open the Google Sheet: {detail}") from exc
+    return GspreadSpreadsheet(spreadsheet)
+
+
+def build_llm(settings: CoreSettings) -> LLMPort:
+    """Fake mode: deterministic FakeLLM. Live: NVIDIA NIM (needs NVIDIA_API_KEY)."""
+    if settings.mode is Mode.FAKE:
+        return FakeLLM()
+    if settings.nvidia_api_key is None:
+        raise LLMError("NVIDIA_API_KEY is not set")
+    return NimLLM(
+        settings.nvidia_api_key,
+        settings.llm_model,
+        httpx.Client(timeout=60.0),
+        base_url=settings.llm_base_url,
+    )
 
 
 def build_telegram_bot(settings: CoreSettings) -> TelegramBot:

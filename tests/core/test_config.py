@@ -13,6 +13,13 @@ CORE_FIELDS = {
     "telegram_bot_token",
     "telegram_organizer_chat_id",
     "telegram_coordinator_chat_ids",
+    "auto_approve",
+    "proposals_tab",
+    "audit_log_tab",
+    "organizer_api_key",
+    "nvidia_api_key",
+    "llm_base_url",
+    "llm_model",
 }
 
 

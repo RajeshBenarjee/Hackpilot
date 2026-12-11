@@ -20,3 +20,7 @@ class NotifierError(PortError):
 
 class SchedulerError(PortError):
     """A job could not be scheduled."""
+
+
+class LLMError(PortError):
+    """The language model could not produce a completion."""

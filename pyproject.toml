@@ -8,13 +8,18 @@ dependencies = [
     "fastapi>=0.167.0",
     "gspread>=6.2.1",
     "httpx>=0.29.0",
+    "phonenumbers>=9.0.45",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
+    "rapidfuzz>=3.14.7",
     "tzdata>=2024.1",
     "uvicorn[standard]>=0.56.0",
 ]
 
 [dependency-groups]
+dashboard = [
+    "streamlit>=1.68.0",
+]
 datagen = [
     "data-designer>=1.2.0",
 ]
@@ -62,3 +67,7 @@ branch = true
 [[tool.mypy.overrides]]
 module = ["data_designer.*", "pandas.*", "pyarrow.*"]
 ignore_missing_imports = true
+
+[tool.uv]
+# `uv sync` / `uv run` install these groups too, so `uv run streamlit run ...` works.
+default-groups = ["dev", "dashboard"]

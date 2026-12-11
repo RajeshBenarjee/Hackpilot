@@ -1,7 +1,7 @@
 """Shared settings, read from environment / ``.env``.
 
 ``CoreSettings`` holds what every feature needs (mode, logging, Google Sheet,
-Telegram, public URL). Each feature subclasses it with its own fields
+Telegram, public URL, proposals, LLM, organizer key). Each feature subclasses it with its own fields
 (e.g. ``hackpilot.arrival.config.ArrivalSettings``), so one ``.env`` feeds all
 of them under the same variable names.
 
@@ -47,6 +47,18 @@ class CoreSettings(BaseSettings):
         if isinstance(value, dict):
             return {str(k): str(v) for k, v in value.items()}
         return value
+
+    # Human-in-the-loop: proposals execute only after approval unless this is true.
+    auto_approve: bool = False
+    proposals_tab: str = "Proposals"
+    audit_log_tab: str = "AuditLog"
+    # Required by organizer endpoints in live mode (header X-Organizer-Key).
+    organizer_api_key: SecretStr | None = None
+
+    # NVIDIA (build.nvidia.com): LLM via NIM; arrival also uses it for speech.
+    nvidia_api_key: SecretStr | None = None
+    llm_base_url: str = "https://integrate.api.nvidia.com/v1"
+    llm_model: str = "nvidia/llama-3.3-nemotron-super-49b-v1"
 
 
 def load_core_settings() -> CoreSettings:
