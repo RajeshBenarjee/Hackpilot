@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 PACKAGE_DIR = Path(__file__).resolve().parents[2] / "src" / "hackpilot"
-ENTRY_POINTS = {"__init__", "__main__", "app"}
+ENTRY_POINTS = {"__init__", "__main__", "app", "seed", "demo"}
 
 
 def module_name(path: Path) -> str:

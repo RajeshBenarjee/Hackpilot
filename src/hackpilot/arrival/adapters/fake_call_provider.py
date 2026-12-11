@@ -1,9 +1,11 @@
 """Scripted stand-in for a real call provider (fake mode and tests)."""
 
+import csv
 import itertools
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 from hackpilot.arrival.domain import CallOutcome, CallResult, TeamLeader
 from hackpilot.arrival.ports import CallProvider, CallProviderError, Scheduler
@@ -111,3 +113,36 @@ DEMO_SCENARIOS: tuple[tuple[ScriptedCall, ...], ...] = (
 
 def demo_scripts(row_ids: Sequence[str]) -> dict[str, tuple[ScriptedCall, ...]]:
     return {row: DEMO_SCENARIOS[i % len(DEMO_SCENARIOS)] for i, row in enumerate(row_ids)}
+
+
+def scenario_script(scenario: str, delay_minutes: int, notes: str) -> tuple[ScriptedCall, ...]:
+    """Calls for one synthetic-event scenario (``data/synthetic/arrivals.csv``)."""
+    scripts: dict[str, tuple[ScriptedCall, ...]] = {
+        "reached": (ScriptedCall(reached=True, notes=notes or "Reached the station"),),
+        "on_time": (ScriptedCall(eta="on time", delay_minutes=0, notes=notes or "On time"),),
+        "delayed_short": (ScriptedCall(delay_minutes=delay_minutes, notes=notes),),
+        "delayed_long": (
+            ScriptedCall(CallOutcome.BUSY),
+            ScriptedCall(delay_minutes=delay_minutes, notes=notes),
+        ),
+        "problem": (ScriptedCall(problem_reported=True, notes=notes),),
+        "no_answer": (ScriptedCall(CallOutcome.NO_ANSWER), ScriptedCall(CallOutcome.NO_ANSWER)),
+        "provider_error_then_reached": (
+            ScriptedCall(fail_to_place=True),
+            ScriptedCall(reached=True, notes=notes or "Reached the station"),
+        ),
+    }
+    if scenario not in scripts:
+        raise ValueError(f"Unknown arrival scenario {scenario!r}")
+    return scripts[scenario]
+
+
+def load_scenario_scripts(path: Path) -> dict[str, tuple[ScriptedCall, ...]]:
+    """``team_id,scenario,delay_minutes,notes`` rows -> scripts keyed by row id."""
+    with path.open(encoding="utf-8", newline="") as fh:
+        return {
+            row["team_id"]: scenario_script(
+                row["scenario"], int(row["delay_minutes"] or 0), row["notes"]
+            )
+            for row in csv.DictReader(fh)
+        }

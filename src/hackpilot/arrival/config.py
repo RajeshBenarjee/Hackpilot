@@ -1,10 +1,12 @@
 """Arrival-confirmation settings: ``CoreSettings`` plus the calling knobs."""
 
 from enum import StrEnum
+from pathlib import Path
 
 from pydantic import Field, SecretStr
 
 from hackpilot.core.config import CoreSettings
+from hackpilot.core.paths import SYNTHETIC_DIR
 
 
 class CallChannel(StrEnum):
@@ -25,6 +27,9 @@ class ArrivalSettings(CoreSettings):
     call_timeout_seconds: float = Field(default=900, gt=0)
     # Fake mode only: delay before a scripted call result is "delivered".
     fake_call_delay_seconds: float = Field(default=2, ge=0)
+    # Fake mode: scripted call outcomes per team (written by ``python -m hackpilot.seed``).
+    # Missing file (or unset) -> the built-in demo scenarios, in Sheet order.
+    fake_arrivals_csv: Path | None = SYNTHETIC_DIR / "arrivals.csv"
 
     vapi_api_key: SecretStr | None = None
     vapi_assistant_id: str = ""

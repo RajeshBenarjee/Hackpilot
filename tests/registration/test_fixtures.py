@@ -18,7 +18,7 @@ DATA = PROJECT_ROOT / "data"
 
 def test_generator_reproduces_the_committed_files(tmp_path: Path) -> None:
     assert generate(tmp_path) == 0
-    for name in ("registrations_raw.csv", "rooms.csv", "judges.csv"):
+    for name in ("registrations_raw.csv",):
         assert (tmp_path / name).read_bytes() == (DATA / name).read_bytes(), name
 
 
@@ -67,10 +67,3 @@ def test_planted_dirt_is_found_exactly() -> None:
         ("T007", "team has no leader: mark one member as leader"),
         ("T013", "team has 2 leaders: mark exactly one as leader"),
     }
-
-
-def test_rooms_and_judges_for_later_milestones() -> None:
-    rooms = fixtures.rooms()
-    assert len(rooms) == 36 and {r["gender"] for r in rooms} == {"male", "female", "any"}
-    judges = fixtures.judges()
-    assert len(judges) == 12 and all(j["email"].endswith("@example.org") for j in judges)

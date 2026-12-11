@@ -25,6 +25,7 @@ class World:
             retry_delay_seconds=300,
             call_timeout_seconds=900,
             fake_call_delay_seconds=2,
+            fake_arrivals_csv=None,  # the built-in demo scenarios, in Sheet order
         )
         self.repo = InMemoryRepository([make_leader(r, coordinator=f"Coord {r}") for r in ROWS])
         self.notifier = RecordingNotifier()

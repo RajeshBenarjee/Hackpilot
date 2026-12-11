@@ -1,4 +1,4 @@
-"""Deterministic fake registrations, rooms and judges (stdlib ``random`` with a fixed seed).
+"""Deterministic fake registrations (stdlib ``random`` with a fixed seed).
 
 The raw registrations imitate a Google Form export with deliberately dirty
 rows, planted at fixed positions so tests know exactly what cleaning must find:
@@ -446,42 +446,3 @@ def registrations() -> list[dict[str, str]]:
     combined = rows + extra
     combined.sort(key=lambda r: r["Timestamp"])
     return combined
-
-
-def rooms() -> list[dict[str, str]]:
-    """Hostel rooms for Milestone 3 (gender-separated blocks)."""
-    found = []
-    for block, gender, floors in (("A", "male", 3), ("B", "female", 2), ("C", "any", 1)):
-        for floor in range(1, floors + 1):
-            for number in range(1, 7):
-                capacity = 4 if number <= 4 else 2
-                found.append(
-                    {
-                        "room_id": f"{block}{floor}{number:02d}",
-                        "building": f"Block {block}",
-                        "floor": str(floor),
-                        "capacity": str(capacity),
-                        "gender": gender,
-                    }
-                )
-    return found
-
-
-def judges() -> list[dict[str, str]]:
-    """Judges for Milestone 4."""
-    rng = random.Random(SEED + 1)
-    found = []
-    for n in range(1, 13):
-        first, last = rng.choice(FIRST), rng.choice(LAST)
-        expertise = sorted(rng.sample(TRACKS, 2))
-        found.append(
-            {
-                "judge_id": f"J{n:02d}",
-                "name": f"Dr. {first} {last}",
-                "email": f"judge{n:02d}@example.org",
-                "college": rng.choice(COLLEGES)[0],
-                "expertise_tracks": "; ".join(expertise),
-                "max_teams": str(rng.choice((6, 8, 10))),
-            }
-        )
-    return found

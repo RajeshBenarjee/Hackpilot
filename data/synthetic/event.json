@@ -1,0 +1,27 @@
+{
+  "name": "HackPilot Hyderabad 2026",
+  "tagline": "36 hours. 100 builders. Real problems.",
+  "start_date": "2026-12-20",
+  "end_date": "2026-12-21",
+  "venue": "T-Hub, Raidurg",
+  "city": "Hyderabad",
+  "registration_deadline": "2026-12-15",
+  "audience": "engineering students across India",
+  "tracks": [
+    "AI/ML",
+    "Web3",
+    "HealthTech",
+    "FinTech",
+    "Sustainability",
+    "Open Innovation"
+  ],
+  "prizes": "Rs 3,00,000 in prizes + incubation interviews",
+  "judging_start": "2026-12-21T10:00:00+05:30",
+  "judging_rooms": [
+    "Hall A",
+    "Hall B",
+    "Hall C"
+  ],
+  "slot_minutes": 15,
+  "buffer_minutes": 5
+}

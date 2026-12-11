@@ -6,7 +6,11 @@ from pathlib import Path
 import httpx
 
 from hackpilot.arrival.adapters.csv_leaders import load_leaders_csv
-from hackpilot.arrival.adapters.fake_call_provider import FakeCallProvider, demo_scripts
+from hackpilot.arrival.adapters.fake_call_provider import (
+    FakeCallProvider,
+    demo_scripts,
+    load_scenario_scripts,
+)
 from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository
 from hackpilot.arrival.adapters.in_memory_link_tokens import InMemoryLinkTokenStore
 from hackpilot.arrival.adapters.in_memory_repository import InMemoryRepository
@@ -152,8 +156,11 @@ def build_container(
                 link_ttl_minutes=round(settings.talk_link_ttl_seconds / 60),
             )
         elif settings.mode is Mode.FAKE:
+            arrivals_csv = settings.fake_arrivals_csv
             call_provider = FakeCallProvider(
-                demo_scripts([leader.row_id for leader in repository.list_all()]),
+                load_scenario_scripts(arrivals_csv)
+                if arrivals_csv is not None and arrivals_csv.exists()
+                else demo_scripts([leader.row_id for leader in repository.list_all()]),
                 scheduler=scheduler,
                 delivery_delay_seconds=settings.fake_call_delay_seconds,
             )

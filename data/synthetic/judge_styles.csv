@@ -1,0 +1,13 @@
+judge_id,style,bias,noise
+J01,neutral,0.0,0.5
+J02,harsh,-2.0,0.5
+J03,neutral,0.0,0.5
+J04,neutral,0.0,0.5
+J05,harsh,-1.5,0.5
+J06,neutral,0.0,0.5
+J07,lenient,1.5,0.5
+J08,neutral,0.0,0.5
+J09,neutral,0.0,0.5
+J10,lenient,2.0,0.5
+J11,neutral,0.0,0.5
+J12,neutral,0.0,0.5
