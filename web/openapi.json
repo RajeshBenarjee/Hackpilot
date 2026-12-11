@@ -52,6 +52,29 @@
         "title": "ActionItem",
         "type": "object"
       },
+      "AdjustmentOut": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "channel",
+          "reason"
+        ],
+        "title": "AdjustmentOut",
+        "type": "object"
+      },
       "ArrivalWindow": {
         "properties": {
           "count": {
@@ -1210,6 +1233,41 @@
         "title": "ParticipantOut",
         "type": "object"
       },
+      "PerformanceRow": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "posts": {
+            "title": "Posts",
+            "type": "integer"
+          },
+          "signups": {
+            "title": "Signups",
+            "type": "integer"
+          },
+          "signups_per_post": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signups Per Post"
+          }
+        },
+        "required": [
+          "channel",
+          "posts",
+          "signups",
+          "signups_per_post"
+        ],
+        "title": "PerformanceRow",
+        "type": "object"
+      },
       "PickupsOut": {
         "properties": {
           "approved": {
@@ -1237,6 +1295,115 @@
           "unserved"
         ],
         "title": "PickupsOut",
+        "type": "object"
+      },
+      "PlanOut": {
+        "properties": {
+          "llm_posts": {
+            "title": "Llm Posts",
+            "type": "integer"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "posts": {
+            "items": {
+              "$ref": "#/components/schemas/PostOut"
+            },
+            "title": "Posts",
+            "type": "array"
+          },
+          "timeline_source": {
+            "title": "Timeline Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan_id",
+          "timeline_source",
+          "llm_posts",
+          "posts"
+        ],
+        "title": "PlanOut",
+        "type": "object"
+      },
+      "PostOut": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "link": {
+            "title": "Link",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
+          "post_id": {
+            "title": "Post Id",
+            "type": "string"
+          },
+          "poster": {
+            "title": "Poster",
+            "type": "string"
+          },
+          "proposal_id": {
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "publish_at": {
+            "title": "Publish At",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "post_id",
+          "plan_id",
+          "phase",
+          "channel",
+          "publish_at",
+          "status",
+          "proposal_id",
+          "title",
+          "subject",
+          "text",
+          "link",
+          "receipt",
+          "error",
+          "poster"
+        ],
+        "title": "PostOut",
         "type": "object"
       },
       "ProgressOut": {
@@ -2003,6 +2170,43 @@
           "windows"
         ],
         "title": "StationArrivals",
+        "type": "object"
+      },
+      "StrategyOut": {
+        "properties": {
+          "adjustments": {
+            "items": {
+              "$ref": "#/components/schemas/AdjustmentOut"
+            },
+            "title": "Adjustments",
+            "type": "array"
+          },
+          "performance": {
+            "items": {
+              "$ref": "#/components/schemas/PerformanceRow"
+            },
+            "title": "Performance",
+            "type": "array"
+          },
+          "proposal_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Proposal Ids",
+            "type": "array"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "performance",
+          "adjustments",
+          "proposal_ids"
+        ],
+        "title": "StrategyOut",
         "type": "object"
       },
       "SummaryOut": {
@@ -4113,8 +4317,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PerformanceRow"
                   },
                   "title": "Response Channel Performance Promotion Performance Get",
                   "type": "array"
@@ -4154,9 +4357,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Create Plan Promotion Plan Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PlanOut"
                 }
               }
             },
@@ -4211,8 +4412,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/PostOut"
                   },
                   "title": "Response List Posts Promotion Posts Get",
                   "type": "array"
@@ -4308,9 +4508,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Publish Now Promotion Posts  Post Id  Publish Now Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PostOut"
                 }
               }
             },
@@ -4347,9 +4545,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Strategy Review Promotion Strategy Review Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/StrategyOut"
                 }
               }
             },

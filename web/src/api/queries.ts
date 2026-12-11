@@ -320,3 +320,49 @@ export function useSubmitScoreLink(token: string) {
       unwrap(api.POST("/judging/score/{token}/submit", { params: { path: { token } }, body })),
   });
 }
+
+// --- Promotion ------------------------------------------------------------------
+
+export type Post = Schemas["PostOut"];
+export type EventIn = Schemas["EventIn"];
+
+export function usePosts() {
+  const { refetchInterval } = useLive();
+  return useQuery({ queryKey: ["promotion", "posts"], queryFn: () => unwrap(api.GET("/promotion/posts")), refetchInterval });
+}
+
+export function usePerformance() {
+  return useQuery({ queryKey: ["promotion", "performance"], queryFn: () => unwrap(api.GET("/promotion/performance")) });
+}
+
+export function useSignupsOverTime() {
+  return useQuery({
+    queryKey: ["promotion", "over-time"],
+    queryFn: () => unwrap(api.GET("/analytics/registrations-over-time")),
+  });
+}
+
+export function useCreatePlan() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: EventIn) => unwrap(api.POST("/promotion/plan", { body })),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+export function usePublishNow() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) =>
+      unwrap(api.POST("/promotion/posts/{post_id}/publish-now", { params: { path: { post_id: postId } } })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["promotion"] }),
+  });
+}
+
+export function useStrategyReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/promotion/strategy-review")),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}

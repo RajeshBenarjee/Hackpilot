@@ -12,6 +12,11 @@ const TONES: Record<string, BadgeTone> = {
   EXECUTED: "confirmed",
   FAILED: "escalated",
   REJECTED: "neutral",
+  // posts
+  PROPOSED: "amber",
+  SCHEDULED: "rail",
+  PUBLISHED: "confirmed",
+  CANCELLED: "neutral",
 };
 
 const LABELS: Record<string, string> = {
@@ -24,6 +29,10 @@ const LABELS: Record<string, string> = {
   EXECUTED: "Done",
   FAILED: "Failed",
   REJECTED: "Rejected",
+  PROPOSED: "Waiting for approval",
+  SCHEDULED: "Scheduled",
+  PUBLISHED: "Published",
+  CANCELLED: "Cancelled",
 };
 
 export function StatusBadge({ status }: { status: string }) {

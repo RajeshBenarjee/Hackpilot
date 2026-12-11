@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router";
 import { Toaster } from "sonner";
 import { ApiError } from "@/api/client";
@@ -7,15 +7,9 @@ import { LiveProvider } from "@/api/live";
 import { homeFor, type Role, useSession } from "@/api/session";
 import { Layout } from "@/components/layout";
 import { ErrorState, Loading } from "@/components/page";
-import { ApprovalsPage } from "@/pages/approvals";
-import { ArrivalsPage } from "@/pages/arrivals";
-import { AuditPage, SettingsPage } from "@/pages/audit";
-import { JudgeHomePage, JudgeLayout, JudgeTeamPage, ScoreLinkPage } from "@/pages/judge";
-import { JudgingPage } from "@/pages/judging";
+import { JudgeLayout } from "@/pages/judge-layout";
 import { LoginPage } from "@/pages/login";
-import { LogisticsPage } from "@/pages/logistics";
 import { OverviewPage } from "@/pages/overview";
-import { RegistrationsPage } from "@/pages/registrations";
 
 export function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -66,22 +60,41 @@ function NotFound() {
 
 const admin: Role[] = ["admin"];
 
+/** Pages load on first visit, keeping the first download small. */
+
+const ApprovalsPage = lazy(() => import("@/pages/approvals").then((x) => ({ default: x.ApprovalsPage })));
+const ArrivalsPage = lazy(() => import("@/pages/arrivals").then((x) => ({ default: x.ArrivalsPage })));
+const RegistrationsPage = lazy(() => import("@/pages/registrations").then((x) => ({ default: x.RegistrationsPage })));
+const LogisticsPage = lazy(() => import("@/pages/logistics").then((x) => ({ default: x.LogisticsPage })));
+const JudgingPage = lazy(() => import("@/pages/judging").then((x) => ({ default: x.JudgingPage })));
+const AuditPage = lazy(() => import("@/pages/audit").then((x) => ({ default: x.AuditPage })));
+const SettingsPage = lazy(() => import("@/pages/audit").then((x) => ({ default: x.SettingsPage })));
+const JudgeHomePage = lazy(() => import("@/pages/judge").then((x) => ({ default: x.JudgeHomePage })));
+const JudgeTeamPage = lazy(() => import("@/pages/judge").then((x) => ({ default: x.JudgeTeamPage })));
+const ScoreLinkPage = lazy(() => import("@/pages/judge").then((x) => ({ default: x.ScoreLinkPage })));
+const PromotionPage = lazy(() => import("@/pages/promotion").then((m) => ({ default: m.PromotionPage })));
+
+function Later({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Loading rows={6} />}>{children}</Suspense>;
+}
+
 export const routes = [
   { path: "/login", element: <LoginPage /> },
-  { path: "/judge/score/:token", element: <ScoreLinkPage /> },
+  { path: "/judge/score/:token", element: <Later><ScoreLinkPage /></Later> },
   {
     element: <Shell />,
     children: [
       { index: true, element: <Only roles={admin}><OverviewPage /></Only> },
-      { path: "approvals", element: <Only roles={admin}><ApprovalsPage /></Only> },
-      { path: "registrations", element: <Only roles={admin}><RegistrationsPage /></Only> },
-      { path: "arrivals", element: <Only roles={["admin", "coordinator"]}><ArrivalsPage /></Only> },
-      { path: "logistics", element: <Only roles={["admin", "coordinator"]}><LogisticsPage /></Only> },
-      { path: "judging", element: <Only roles={admin}><JudgingPage /></Only> },
-      { path: "judge", element: <Only roles={["judge"]}><JudgeHomePage /></Only> },
-      { path: "judge/teams/:teamId", element: <Only roles={["judge"]}><JudgeTeamPage /></Only> },
-      { path: "audit", element: <Only roles={admin}><AuditPage /></Only> },
-      { path: "settings", element: <Only roles={admin}><SettingsPage /></Only> },
+      { path: "approvals", element: <Only roles={admin}><Later><ApprovalsPage /></Later></Only> },
+      { path: "promotion", element: <Only roles={admin}><Later><PromotionPage /></Later></Only> },
+      { path: "registrations", element: <Only roles={admin}><Later><RegistrationsPage /></Later></Only> },
+      { path: "arrivals", element: <Only roles={["admin", "coordinator"]}><Later><ArrivalsPage /></Later></Only> },
+      { path: "logistics", element: <Only roles={["admin", "coordinator"]}><Later><LogisticsPage /></Later></Only> },
+      { path: "judging", element: <Only roles={admin}><Later><JudgingPage /></Later></Only> },
+      { path: "judge", element: <Only roles={["judge"]}><Later><JudgeHomePage /></Later></Only> },
+      { path: "judge/teams/:teamId", element: <Only roles={["judge"]}><Later><JudgeTeamPage /></Later></Only> },
+      { path: "audit", element: <Only roles={admin}><Later><AuditPage /></Later></Only> },
+      { path: "settings", element: <Only roles={admin}><Later><SettingsPage /></Later></Only> },
       { path: "*", element: <NotFound /> },
     ],
   },

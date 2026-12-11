@@ -1225,6 +1225,15 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** AdjustmentOut */
+        AdjustmentOut: {
+            /** Action */
+            action: string;
+            /** Channel */
+            channel: string;
+            /** Reason */
+            reason: string;
+        };
         /** ArrivalWindow */
         ArrivalWindow: {
             /** Count */
@@ -1665,6 +1674,17 @@ export interface components {
             /** Track */
             track: string;
         };
+        /** PerformanceRow */
+        PerformanceRow: {
+            /** Channel */
+            channel: string;
+            /** Posts */
+            posts: number;
+            /** Signups */
+            signups: number;
+            /** Signups Per Post */
+            signups_per_post: number | null;
+        };
         /** PickupsOut */
         PickupsOut: {
             /** Approved */
@@ -1673,6 +1693,48 @@ export interface components {
             trips: components["schemas"]["TripOut"][];
             /** Unserved */
             unserved: components["schemas"]["UnservedOut"][];
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Llm Posts */
+            llm_posts: number;
+            /** Plan Id */
+            plan_id: string;
+            /** Posts */
+            posts: components["schemas"]["PostOut"][];
+            /** Timeline Source */
+            timeline_source: string;
+        };
+        /** PostOut */
+        PostOut: {
+            /** Channel */
+            channel: string;
+            /** Error */
+            error: string;
+            /** Link */
+            link: string;
+            /** Phase */
+            phase: string;
+            /** Plan Id */
+            plan_id: string;
+            /** Post Id */
+            post_id: string;
+            /** Poster */
+            poster: string;
+            /** Proposal Id */
+            proposal_id: string;
+            /** Publish At */
+            publish_at: string;
+            /** Receipt */
+            receipt: string;
+            /** Status */
+            status: string;
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /** Title */
+            title: string;
         };
         /** ProgressOut */
         ProgressOut: {
@@ -1969,6 +2031,17 @@ export interface components {
             total: number;
             /** Windows */
             windows: components["schemas"]["ArrivalWindow"][];
+        };
+        /** StrategyOut */
+        StrategyOut: {
+            /** Adjustments */
+            adjustments: components["schemas"]["AdjustmentOut"][];
+            /** Performance */
+            performance: components["schemas"]["PerformanceRow"][];
+            /** Proposal Ids */
+            proposal_ids: string[];
+            /** Source */
+            source: string;
         };
         /** SummaryOut */
         SummaryOut: {
@@ -3261,9 +3334,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PerformanceRow"][];
                 };
             };
         };
@@ -3287,9 +3358,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PlanOut"];
                 };
             };
             /** @description Validation Error */
@@ -3320,9 +3389,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["PostOut"][];
                 };
             };
             /** @description Validation Error */
@@ -3384,9 +3451,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PostOut"];
                 };
             };
             /** @description Validation Error */
@@ -3415,9 +3480,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["StrategyOut"];
                 };
             };
         };

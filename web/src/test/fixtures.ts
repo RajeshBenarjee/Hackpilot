@@ -261,3 +261,44 @@ export function judgingApi(): Record<string, unknown> {
     },
   };
 }
+
+export function post(over: Partial<Schemas["PostOut"]> = {}): Schemas["PostOut"] {
+  return {
+    post_id: "PO-1",
+    plan_id: "PL-1",
+    phase: "launch",
+    channel: "instagram",
+    publish_at: "2026-12-12T18:00:00+05:30",
+    status: "SCHEDULED",
+    proposal_id: "PR-1",
+    title: "HackPilot Hyderabad 2026: Launch (instagram)",
+    subject: "",
+    text: "Registrations are OPEN for HackPilot Hyderabad 2026!",
+    link: "https://forms.example/register?utm_source=instagram",
+    receipt: "",
+    error: "",
+    poster: "/promotion/posts/PO-1/poster.png",
+    ...over,
+  };
+}
+
+export const posts: Schemas["PostOut"][] = [
+  post(),
+  post({ post_id: "PO-2", channel: "telegram", status: "PROPOSED", title: "HackPilot Hyderabad 2026: Launch (telegram)", poster: "" }),
+  post({ post_id: "PO-3", phase: "last_call", publish_at: "2026-12-14T18:00:00+05:30", channel: "email", status: "PROPOSED", subject: "Last call: registrations close 15 Dec!", title: "Last call (email)" }),
+];
+
+export function promotionApi(): Record<string, unknown> {
+  return {
+    ...adminApi(),
+    "GET /promotion/posts": posts,
+    "GET /promotion/performance": [
+      { channel: "instagram", posts: 2, signups: 20, signups_per_post: 10 },
+      { channel: "referral", posts: 0, signups: 13, signups_per_post: null },
+    ],
+    "GET /analytics/registrations-over-time": [
+      { date: "2026-10-20", count: 3, cumulative: 3 },
+      { date: "2026-10-21", count: 2, cumulative: 5 },
+    ],
+  };
+}
