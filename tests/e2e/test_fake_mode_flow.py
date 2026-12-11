@@ -105,4 +105,4 @@ def test_full_fake_campaign(world: World, client: TestClient) -> None:
 def test_start_twice_does_not_double_call(world: World, client: TestClient) -> None:
     client.post("/start-calls")
     second = client.post("/start-calls").json()
-    assert second == {"started": [], "failed": [], "skipped": []}
+    assert second == {"started": [], "failed": [], "skipped": [], "skip_reasons": {}}

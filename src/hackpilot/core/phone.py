@@ -1,7 +1,8 @@
 """Phone normalisation with ``phonenumbers`` (shared by every feature).
 
-Arrival keeps its own historical ``to_e164`` (regex based) so its behavior and
-exception types stay unchanged; new code uses this module.
+Registration (cleaning) and arrival (dialling, Telegram contact matching) both
+use it. Telegram shares contacts as bare digits with the country code
+(``919876543210``); region-aware parsing turns those into E.164 too.
 """
 
 import phonenumbers

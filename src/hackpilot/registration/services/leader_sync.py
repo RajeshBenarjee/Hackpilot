@@ -4,6 +4,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from hackpilot.core.events import EventPublisher, InMemoryEventBus, LeadersSynced
 from hackpilot.registration.domain.leaders import LeaderRow, SkippedTeam, leader_rows
 from hackpilot.registration.ports import BoardSyncResult, LeaderBoard, ParticipantStore
 
@@ -26,11 +27,17 @@ class LeaderSyncService:
     """Idempotent: re-running updates existing rows and never duplicates them."""
 
     def __init__(
-        self, store: ParticipantStore, board: LeaderBoard, station_modes: Mapping[str, str]
+        self,
+        store: ParticipantStore,
+        board: LeaderBoard,
+        station_modes: Mapping[str, str],
+        *,
+        events: EventPublisher | None = None,
     ) -> None:
         self._store = store
         self._board = board
         self._modes = dict(station_modes)
+        self._events = events or InMemoryEventBus()
 
     def plan(self) -> LeaderPlan:
         rows, skipped = leader_rows(self._store.participants(), self._store.teams(), self._modes)
@@ -46,6 +53,8 @@ class LeaderSyncService:
                 "updated": result.updated,
                 "unchanged": result.unchanged,
                 "skipped": [s.team_id for s in plan.skipped],
+                "conflicts": [team_id for team_id, _ in result.conflicts],
             },
         )
+        self._events.publish(LeadersSynced(inserted=result.inserted, updated=result.updated))
         return LeaderSyncOutcome(result, plan.skipped)

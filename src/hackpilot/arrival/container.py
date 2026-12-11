@@ -36,10 +36,12 @@ from hackpilot.arrival.services import (
     LeaderRegistrationService,
     TalkSessionService,
 )
+from hackpilot.arrival.services.invites import BotInviteService
 from hackpilot.core.config import Mode
-from hackpilot.core.events import EventBus, InMemoryEventBus
+from hackpilot.core.events import EventBus, InMemoryEventBus, LeadersSynced
 from hackpilot.core.paths import PROJECT_ROOT
 from hackpilot.core.telegram.bot_api import TelegramBot
+from hackpilot.core.telegram.console_bot import ConsoleTelegramBot
 from hackpilot.core.threading_scheduler import ThreadingScheduler
 from hackpilot.core.wiring import HTTP_TIMEOUT_SECONDS, open_worksheet
 
@@ -107,6 +109,8 @@ class Container:
     web_call: VapiWebCallConfig
     poller: TelegramUpdatePoller | None
     events: EventBus
+    registration: LeaderRegistrationService
+    invites: BotInviteService
 
     def start_background(self) -> None:
         if self.poller is not None:
@@ -176,6 +180,13 @@ def build_container(
     if isinstance(call_provider, FakeCallProvider):
         call_provider.connect(campaign.handle_result)
 
+    registration = LeaderRegistrationService(repository)
+    if link_channel and isinstance(bot, ConsoleTelegramBot):
+        # Nobody can /start a console bot: give leaders console chat ids now and
+        # whenever registration syncs new ones, so talk links print to the console.
+        registration.register_console_chats()
+        events.subscribe(LeadersSynced, lambda _event: registration.register_console_chats())
+
     return Container(
         settings=settings,
         repository=repository,
@@ -194,11 +205,16 @@ def build_container(
         talk_sessions=TalkSessionService(link_tokens, repository, campaign),
         web_call=VapiWebCallConfig(settings.vapi_public_key, settings.vapi_assistant_id),
         poller=(
-            TelegramUpdatePoller(
-                bot, TelegramRegistrationHandler(bot, LeaderRegistrationService(repository))
-            )
+            TelegramUpdatePoller(bot, TelegramRegistrationHandler(bot, registration))
             if link_channel and settings.mode is Mode.LIVE and bot is not None
             else None
         ),
         events=events,
+        registration=registration,
+        invites=BotInviteService(repository, notifier, bot_link(settings)),
     )
+
+
+def bot_link(settings: ArrivalSettings) -> str:
+    name = settings.telegram_bot_username.strip().lstrip("@")
+    return f"https://t.me/{name}" if name else ""

@@ -8,7 +8,8 @@ everything (fail closed).
 import hmac
 from collections.abc import Mapping
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Security, status
+from fastapi.security import APIKeyHeader
 from pydantic import SecretStr
 
 
@@ -27,7 +28,17 @@ class OrganizerVerifier:
         return hmac.compare_digest(supplied.encode(), self._key.encode())
 
 
-def require_organizer(request: Request) -> None:
+# Declared as a security scheme so /docs shows an Authorize button. auto_error=False:
+# the verifier below decides (it also accepts ``Authorization: Bearer`` and fake mode).
+organizer_key_header = APIKeyHeader(
+    name="X-Organizer-Key",
+    scheme_name="OrganizerKey",
+    description="ORGANIZER_API_KEY (not needed in MODE=fake when unset)",
+    auto_error=False,
+)
+
+
+def require_organizer(request: Request, _key: str | None = Security(organizer_key_header)) -> None:
     verifier: OrganizerVerifier = request.app.state.organizer_verifier
     if not verifier.is_authorized(request.headers):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Organizer key missing or invalid")

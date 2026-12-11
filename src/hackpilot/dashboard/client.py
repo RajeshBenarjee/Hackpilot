@@ -81,6 +81,15 @@ class HackPilotClient:
         result: list[dict[str, Any]] = self._call("GET", "/audit-log")
         return result
 
+    # arrival: bot registration invites (organizer key)
+    def unregistered_leaders(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._call("GET", "/bot-invites")
+        return result
+
+    def propose_invites(self) -> dict[str, Any] | None:
+        result: dict[str, Any] | None = self._call("POST", "/bot-invites")
+        return result
+
     # arrival (Leaders tab)
     def arrival_statuses(self) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = self._call("GET", "/status", arrival=True)

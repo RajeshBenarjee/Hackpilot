@@ -47,3 +47,10 @@ INITIAL_VALUES: dict[str, str] = {
 }
 
 TRAVEL_MODES = ("train", "bus")
+
+# Ownership. Registration writes REGISTRATION_OWNER here on the rows it inserts and
+# afterwards changes only rows carrying it. Rows that people (or other tools) add
+# are never updated, overwritten or deleted by the sync. Arrival does not need
+# this column (an older 16-column tab keeps working); the app adds it at startup.
+OWNER_COLUMN = "managed_by"
+REGISTRATION_OWNER = "registration"

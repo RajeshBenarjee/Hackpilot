@@ -11,7 +11,3 @@ class InvalidEntityError(DomainError):
 
 class InvalidPolicyError(DomainError):
     """An escalation policy was configured with invalid parameters."""
-
-
-class InvalidPhoneError(DomainError):
-    """A phone number could not be normalised."""

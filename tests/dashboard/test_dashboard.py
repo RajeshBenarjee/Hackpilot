@@ -89,6 +89,20 @@ def test_dashboard_renders_with_data(fake_api: TestClient) -> None:
     assert not at.exception
     assert [m.value for m in at.metric][:2] == ["100", "25"]
     assert len(at.tabs) == 5
+    warnings = [w.value for w in at.warning]
+    assert any("Team T007" in w and "no leader" in w for w in warnings)
+    assert any("Team T013" in w and "2 leaders" in w for w in warnings)
+    assert any("23 leader(s) are not registered" in w for w in warnings)  # phone channel
+
+
+def test_dashboard_invite_button_creates_a_proposal(fake_api: TestClient) -> None:
+    fake_api.post("/registration/ingest-form")
+    at = AppTest.from_file(str(SCRIPT), default_timeout=30).run()
+    (invite,) = [b for b in at.button if b.label.startswith("Send registration invite")]
+    invite.click().run()
+    assert not at.exception
+    pending = fake_api.get("/proposals", params={"status": "PENDING"}).json()
+    assert [p["kind"] for p in pending] == ["arrival.bot_invite"]
 
 
 def test_dashboard_renders_before_any_data(fake_api: TestClient) -> None:

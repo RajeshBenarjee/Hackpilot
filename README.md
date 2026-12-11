@@ -7,6 +7,14 @@ Organizer tooling for a hackathon. Features so far:
   a Streamlit dashboard.
 - **Arrival confirmation** (below): an AI calling agent for team leaders.
 
+The full roadmap and rules are in [docs/SPEC.md](docs/SPEC.md).
+
+> **Commands in this README are for Windows `cmd`.** `set NAME=value` lasts until the
+> cmd window is closed; to keep a value, put it in `.env` instead. `curl.exe` ships with
+> Windows 10/11. In cmd, `^` continues a line and `%NAME%` reads a variable.
+> The easiest way to try the API is the browser: http://localhost:8000/docs
+> (click **Authorize** to enter the organizer key or Vapi secret, if you set them).
+
 ## Arrival: AI Travel-Confirmation Calling Agent
 
 An AI voice agent that calls event team leaders, confirms whether they have reached
@@ -41,7 +49,8 @@ src/hackpilot/
                      AuditLog, Sheet + in-memory adapters, /proposals API
     llm.py           LLMPort: NimLLM (NVIDIA NIM) + deterministic FakeLLM
     api_auth.py      organizer key check (X-Organizer-Key / Bearer)
-    privacy.py, phone.py  masking of phones/emails, E.164 normalisation
+    privacy.py, phone.py  masking of phones/emails, E.164 normalisation (used by
+                     registration and arrival alike)
     telegram/        Bot API client, console stand-in, TelegramNotifier
     console_notifier.py, threading_scheduler.py
     wiring.py        fake/live builders: Telegram bot, notifier, worksheet
@@ -64,6 +73,8 @@ src/hackpilot/
     data_gen/    deterministic fake registrations, rooms, judges (with dirty rows)
   dashboard/       Streamlit UI over the HTTP API (UI only, outside the coverage gate)
 data/catalogs/    colleges, cities, states, stations, tracks, skills (name, aliases)
+                  + abbreviations.csv (univ -> university, engg -> engineering ...)
+docs/SPEC.md      specification and milestone plan
 ```
 
 ### Module rules
@@ -100,8 +111,8 @@ to `reached`, `eta`, `delay_minutes` and `notes`.
 `data/group_numbers.csv` is the seed (`phone,group_name`). Put one row per real
 team-leader number. Write phones as 10 digits (`9989609980`) or E.164 (`+919989609980`).
 
-```bash
-uv sync --group datagen                                    # installs Data Designer
+```bat
+uv sync --group datagen
 uv run --group datagen python -m hackpilot.arrival.data_gen.generate
 ```
 
@@ -137,9 +148,11 @@ and verifies it. Run the verifier on its own with
 
 Live smoke check (reads the Sheet, sends one organizer message, never writes):
 
-```bash
-uv run python scripts/smoke_phase3.py            # add --no-send to only read
+```bat
+uv run python scripts/smoke_phase3.py
 ```
+
+Add `--no-send` to only read.
 
 ## Calling flow (Phase 4)
 
@@ -177,16 +190,28 @@ POST /start-calls ─► CallCampaignService ─► CallProvider (Vapi | Fake)
 | GET | `/talk/{token}` | link token | talk page (does not spend the link) |
 | POST | `/talk/{token}/session` | link token | web-call config for the page |
 | POST | `/talk/{token}/started` | link token | call started: spends the link |
+| GET | `/bot-invites` | organizer | leaders not registered with the Telegram bot |
+| POST | `/bot-invites` | organizer | create a "send registration invite" Proposal |
 
 "secret" = `X-Vapi-Secret: <VAPI_WEBHOOK_SECRET>` or `Authorization: Bearer <...>`.
-Live mode refuses every protected request if the secret is unset.
+"organizer" = `X-Organizer-Key: <ORGANIZER_API_KEY>` (or Bearer). Live mode refuses every
+protected request if its key is unset; fake mode allows requests when the key is unset.
+Both appear as **Authorize** schemes in http://localhost:8000/docs.
+
+`/start-calls` returns `started`, `failed`, `skipped` and `skip_reasons` (row id -> why,
+e.g. `"not registered with bot"`).
 
 ### Fake mode (no accounts)
 
-```bash
-uv run python scripts/fake_demo.py      # whole flow in ~10 s, alerts printed
-MODE=fake uv run python -m hackpilot # API on http://127.0.0.1:8000
+```bat
+uv run python scripts/fake_demo.py
+set MODE=fake
+uv run python -m hackpilot
 ```
+
+The first command runs the whole flow in about 10 s and prints the alerts. The last
+one starts the API on http://127.0.0.1:8000 (another port: `--port 8010`). If the
+port is taken, it stops with a message instead of starting.
 
 Fake calls follow scripted scenarios per row (reached / no answer twice /
 busy then 45 min late / 15 min late / problem / provider error then reached).
@@ -195,10 +220,19 @@ busy then 45 min late / 15 min late / problem / provider error then reached).
 
 1. `cloudflared tunnel --url http://localhost:8000` → put the `https://…trycloudflare.com`
    URL in `PUBLIC_BASE_URL`.
-2. `uv run python scripts/configure_vapi_assistant.py` (dry run), then `--apply`.
+2. `uv run python scripts/configure_vapi_assistant.py` (dry run), then add `--apply`.
    Re-run after every tunnel URL change.
-3. `MODE=live uv run python -m hackpilot`
-4. `curl -X POST -H "X-Vapi-Secret: …" http://localhost:8000/calls/L001`
+3. Start the API:
+   ```bat
+   set MODE=live
+   uv run python -m hackpilot
+   ```
+4. Call one leader (or use **Authorize** + `POST /calls/{row_id}` in `/docs`):
+   ```bat
+   curl.exe -X POST -H "X-Vapi-Secret: %VAPI_WEBHOOK_SECRET%" http://localhost:8000/calls/L001
+   ```
+   `%VAPI_WEBHOOK_SECRET%` works only after `set VAPI_WEBHOOK_SECRET=...` in the same
+   window; otherwise paste the secret.
 
 Notes:
 - If the configure script's readback shows `server.headers` was not kept, or webhooks
@@ -220,8 +254,14 @@ Vapi **web** call (Web SDK `@vapi-ai/web@3.1.1` via esm.sh) with the same assist
 1. **Registration:** leaders open the bot and send `/start`, then tap
    "Share my phone number". The server (long-polling `getUpdates`) matches the number
    to their Sheet row and stores `leader_chat_id`. Only the sender's *own* contact is
-   accepted. Leaders without a chat id cannot get links; they are escalated with
-   "not registered with the Telegram bot".
+   accepted. Leaders without a chat id cannot get links: `/start-calls` **skips** them
+   with the reason `not registered with bot` (status stays `PENDING`, no attempt used,
+   nobody escalated). `/status` and the dashboard show `registered with bot: yes/no`;
+   the dashboard's **Send registration invite** button (or `POST /bot-invites`) creates
+   a Proposal. Once approved, each unregistered leader's coordinator (the organizer
+   if none is set) gets a message to forward, linking to `https://t.me/<TELEGRAM_BOT_USERNAME>`.
+   In `MODE=fake` the console bot cannot receive `/start`, so every synced leader gets a
+   console chat id (`console-<row_id>`). Talk links are then printed in the server window.
 2. **Links:** random 32-char tokens, valid `TALK_LINK_TTL_SECONDS` (30 min), one
    conversation each (spent when the call starts). URLs contain no phone or row id.
    Opening the page never spends the link (previews are safe). Tokens live in memory:
@@ -240,50 +280,95 @@ Vapi **web** call (Web SDK `@vapi-ai/web@3.1.1` via esm.sh) with the same assist
 
 Live run order: `cloudflared tunnel --url http://localhost:8000` → set `PUBLIC_BASE_URL`
 → `uv run python scripts/add_sheet_columns.py --apply` (once) →
-`uv run python scripts/configure_vapi_assistant.py --apply` → `MODE=live uv run python -m
-hackpilot` → leader sends `/start` to the bot → `POST /calls/<row_id>`.
+`uv run python scripts/configure_vapi_assistant.py --apply` → `set MODE=live` then
+`uv run python -m hackpilot` → leader sends `/start` to the bot → `POST /calls/<row_id>`.
 
-On Windows PowerShell, set the mode with `$env:MODE="live"; uv run python -m hackpilot`
-(or put `MODE=live` in `.env`).
+(PowerShell instead of cmd: `$env:MODE="live"; uv run python -m hackpilot`.)
 
 ## Registration & analytics in fake mode
 
-No credentials needed. The fake Form tab is seeded from `data/registrations_raw.csv`
-(111 raw rows with planted dirt -> 100 participants, 25 teams, 23 leaders synced).
+No credentials needed. The fake Form tab is seeded from `data/registrations_raw.csv`:
+111 raw rows with planted dirt, which clean to 100 participants, 25 teams and 23
+leaders synced. Teams T007 (no leader) and T013 (two leaders) become action items.
 
-```bash
-uv run python -m hackpilot.registration.data_gen.generate   # regenerate data/*.csv
-MODE=fake CALL_CHANNEL=phone uv run python -m hackpilot     # API on :8000
-curl -X POST localhost:8000/registration/ingest-form        # ingest + clean + sync
-curl localhost:8000/registration/report                     # CleaningReport
-curl localhost:8000/analytics/summary
-curl -X POST -H 'Content-Type: text/csv' --data-binary @my.csv \
-     localhost:8000/registration/upload
-curl -X POST -H "X-Vapi-Secret: $VAPI_WEBHOOK_SECRET" \
-     localhost:8000/start-calls                                # calls synced leaders
-uv run streamlit run src/hackpilot/dashboard/app.py         # dashboard
+**Nothing is saved in `MODE=fake`.** Every tab lives in memory and starts fresh each
+time the server starts, so there is nothing to reset: restart the server. The first
+ingest of a fresh server always reports `"new": 111`; ingesting again in the same run
+reports `"new": 0` (the rows are already stored). If a "fresh" server answers
+`"new": 0`, the request reached an older server still running on that port: the
+API now refuses to start on a busy port.
+
+Terminal 1 (API):
+
+```bat
+set MODE=fake
+uv run python -m hackpilot
 ```
 
-Raw rows are kept untouched in `RawRegistrations`; cleaned data is written to
-`Participants` and `Teams`. Leader sync writes only the registration-owned Leaders
-columns, so arrival status, attempts and chat id are never overwritten. Actions that
-reach people go through `/proposals` (approve/reject; `AUTO_APPROVE=true` skips the
-wait) and every executed proposal lands in `AuditLog`. In live mode set
-`ORGANIZER_API_KEY`; the dashboard also needs `DASHBOARD_ARRIVAL_SECRET`.
+Terminal 2 (dashboard), then open http://localhost:8501:
+
+```bat
+uv run streamlit run src/hackpilot/dashboard/app.py
+```
+
+Terminal 3 (or use http://localhost:8000/docs instead):
+
+```bat
+curl.exe -X POST http://localhost:8000/registration/ingest-form
+curl.exe http://localhost:8000/registration/report
+curl.exe http://localhost:8000/analytics/summary
+curl.exe -X POST -H "Content-Type: text/csv" --data-binary @my.csv http://localhost:8000/registration/upload
+curl.exe -X POST -H "X-Vapi-Secret: %VAPI_WEBHOOK_SECRET%" http://localhost:8000/start-calls
+```
+
+- `/start-calls` needs the `X-Vapi-Secret` header only if `VAPI_WEBHOOK_SECRET` is set
+  in `.env`. With the default `CALL_CHANNEL=telegram_link`, talk links are printed in
+  terminal 1. `set CALL_CHANNEL=phone` before starting the API gives scripted fake
+  phone calls instead.
+- Regenerate the fake data files with
+  `uv run python -m hackpilot.registration.data_gen.generate`.
+
+How the data is handled:
+
+- Raw rows are kept untouched in `RawRegistrations`; cleaned data goes to
+  `Participants` and `Teams`.
+- Ids do not depend on row order (sorting the form tab changes nothing):
+  - raw ids hash each row's content;
+  - participant ids are `P` + a hash of the form timestamp and the normalized email;
+  - team ids number teams by first submission.
+- Fuzzy matching of college, city and state uses `token_sort_ratio` ≥ 85
+  (`FUZZY_MATCH_THRESHOLD`), after expanding `data/catalogs/abbreviations.csv`. Names
+  that share only generic words ("... Engineering College") are not merged; such
+  values are kept and flagged.
+- Leader sync marks the rows it creates with `managed_by = registration`. It never
+  updates, overwrites or deletes any other row: a typed-in row with the same team id
+  or leader phone is reported as a conflict.
+  - It writes only the registration-owned columns, so arrival status, attempts and
+    chat id are never overwritten.
+- Action items (teams that cannot be called, rows rejected for missing consent) appear
+  in the cleaning report, `GET /analytics/summary` and the dashboard. Contact details
+  of rejected rows are masked.
+- Actions that reach people go through `/proposals`: approve or reject, or set
+  `AUTO_APPROVE=true` to skip the wait. Every executed proposal lands in `AuditLog`.
+- In live mode set `ORGANIZER_API_KEY`; the dashboard also needs
+  `DASHBOARD_ARRIVAL_SECRET`.
 
 ## Development
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
-```bash
-uv sync                      # create .venv and install deps
-cp .env.example .env         # then fill in values (never commit .env)
-uv run pytest                # tests + coverage floors: core ≥ 90%, each feature's
-                             # domain+services ≥ 95% (tests/coverage_gate.py)
+```bat
+uv sync
+copy .env.example .env
+uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy src tests scripts
 ```
+
+`uv sync` creates `.venv` and installs the dependencies. Fill in `.env` after copying
+it, and never commit it. `uv run pytest` also enforces the coverage floors (core ≥ 90%,
+each feature's domain+services ≥ 95%; see `tests/coverage_gate.py`).
 
 ## Secrets
 

@@ -3,7 +3,13 @@
 import threading
 from collections.abc import Sequence
 
-from hackpilot.core.sheets.leaders_tab import INITIAL_VALUES, LEADERS_COLUMNS
+from hackpilot.core.phone import normalize_phone
+from hackpilot.core.sheets.leaders_tab import (
+    INITIAL_VALUES,
+    LEADERS_COLUMNS,
+    OWNER_COLUMN,
+    REGISTRATION_OWNER,
+)
 from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.sheets.worksheet import Worksheet
 from hackpilot.registration.adapters.records import (
@@ -16,6 +22,7 @@ from hackpilot.registration.adapters.records import (
 )
 from hackpilot.registration.domain import Participant, RawRegistration, Team
 from hackpilot.registration.domain.leaders import LeaderRow
+from hackpilot.registration.domain.upload import content_ids
 from hackpilot.registration.ports import (
     BoardSyncResult,
     FormResponseSource,
@@ -64,20 +71,22 @@ class SheetRawRegistrationStore(RawRegistrationStore):
 
 
 class SheetFormSource(FormResponseSource):
-    """A Google Form response tab. Row N gets the stable raw id ``F0000N``."""
+    """A Google Form response tab. Raw ids hash each row's content, so sorting or
+    filtering the tab never makes old answers look new."""
 
     def __init__(self, worksheet: Worksheet) -> None:
         self._table = SheetTable(worksheet, ())
 
     def fetch(self) -> list[RawRegistration]:
+        records = [record for _sheet_row, record in self._table.rows()]
         return [
             RawRegistration(
-                raw_id=f"F{sheet_row:05d}",
+                raw_id=raw_id,
                 origin="form",
                 received_at=record.get(FORM_TIMESTAMP_COLUMN, ""),
                 data=record,
             )
-            for sheet_row, record in self._table.rows()
+            for raw_id, record in zip(content_ids("F", records), records, strict=True)
         ]
 
 
@@ -102,31 +111,53 @@ class SheetParticipantStore(ParticipantStore):
 class SheetLeaderBoard(LeaderBoard):
     """Registration's view of the shared ``Leaders`` tab.
 
-    Existing rows: only the registration-owned cells that changed are written,
-    one range per contiguous run, so arrival's status/attempts/chat id and a
-    human-assigned coordinator are never overwritten. New rows are appended
-    with the contract's initial values.
+    Rows it created (``managed_by = registration``): only the registration-owned
+    cells that changed are written, one range per contiguous run, so arrival's
+    status/attempts/chat id and a human-assigned coordinator are never
+    overwritten. New rows are appended with the contract's initial values.
+
+    Any other row (typed in by an organizer, left by an older tool) is never
+    touched; if one already uses a team's row_id or its leader's phone, that
+    team is reported as a conflict instead of being written twice.
     """
 
     def __init__(self, worksheet: Worksheet) -> None:
-        self._table = SheetTable(worksheet, LEADERS_COLUMNS)
+        self._table = SheetTable(worksheet, (*LEADERS_COLUMNS, OWNER_COLUMN))
         self._lock = threading.Lock()
 
     def upsert(self, rows: Sequence[LeaderRow]) -> BoardSyncResult:
         with self._lock:
             header = self._table.ensure_header()
-            existing = {
-                record.get("row_id", "").strip(): (sheet_row, record)
-                for sheet_row, record in self._table.rows()
-            }
+            existing: dict[str, tuple[int, dict[str, str]]] = {}
+            foreign_phones: dict[str, str] = {}
+            for sheet_row, record in self._table.rows():
+                row_id = record.get("row_id", "").strip()
+                existing.setdefault(row_id, (sheet_row, record))
+                if record.get(OWNER_COLUMN, "").strip() != REGISTRATION_OWNER:
+                    phone = normalize_phone(record.get("phone", ""))
+                    if phone:
+                        foreign_phones.setdefault(phone, row_id or f"sheet row {sheet_row}")
             inserted: list[dict[str, str]] = []
+            conflicts: list[tuple[str, str]] = []
             updated = unchanged = writes = 0
             for row in rows:
                 cells = row.cells()
                 if row.row_id not in existing:
-                    inserted.append({"row_id": row.row_id} | INITIAL_VALUES | cells)
+                    other = foreign_phones.get(row.phone)
+                    if other is not None:
+                        conflicts.append(
+                            (row.row_id, f"leader is already on the tab as {other} (not ours)")
+                        )
+                        continue
+                    owner = {OWNER_COLUMN: REGISTRATION_OWNER}
+                    inserted.append({"row_id": row.row_id} | INITIAL_VALUES | cells | owner)
                     continue
                 sheet_row, record = existing[row.row_id]
+                if record.get(OWNER_COLUMN, "").strip() != REGISTRATION_OWNER:
+                    conflicts.append(
+                        (row.row_id, f"row {row.row_id} exists and was not created by registration")
+                    )
+                    continue
                 changed = {c: v for c, v in cells.items() if record.get(c, "") != v}
                 if not changed:
                     unchanged += 1
@@ -136,4 +167,4 @@ class SheetLeaderBoard(LeaderBoard):
             if inserted:
                 self._table.append(inserted)
                 writes += 1
-            return BoardSyncResult(len(inserted), updated, unchanged, writes)
+            return BoardSyncResult(len(inserted), updated, unchanged, writes, tuple(conflicts))

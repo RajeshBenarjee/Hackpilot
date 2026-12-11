@@ -12,7 +12,7 @@ class TeamLeader:
     """A team leader we call. Fields mirror the Google Sheet columns.
 
     ``phone`` is stored exactly as it appears in the Sheet; use
-    :func:`hackpilot.arrival.domain.phone.to_e164` when dialling.
+    :func:`hackpilot.core.phone.normalize_phone` when dialling.
     ``attempts`` counts calls already placed.
     """
 

@@ -118,6 +118,7 @@ def test_leader_sync_plans_and_is_idempotent() -> None:
             phone="9000000001",
             team_name="Lonely",
             arrival_station="Platform 9",
+            timestamp="2026-11-02 10:00:00",
         ),
         row(
             name="nolead",
@@ -125,6 +126,7 @@ def test_leader_sync_plans_and_is_idempotent() -> None:
             phone="9000000002",
             team_name="Headless",
             role="member",
+            timestamp="2026-11-03 10:00:00",
         ),
     )
     rig.service.ingest_form()
@@ -132,7 +134,7 @@ def test_leader_sync_plans_and_is_idempotent() -> None:
     assert [r.row_id for r in plan.rows] == ["T001"]
     assert {s.team_id: s.reason for s in plan.skipped} == {
         "T002": "arrival station is not a known train/bus station",
-        "T003": "team does not have exactly one leader",
+        "T003": "team has no leader: mark one member as leader",
     }
     first = rig.sync.sync()
     assert (first.result.inserted, first.result.writes) == (1, 1)
@@ -268,3 +270,31 @@ def test_issue_codes_reach_the_quality_report() -> None:
     quality = AnalyticsService(rig.store, rig.service.report).data_quality()
     assert quality["issue_counts"][IssueCode.INVALID_PHONE.value] == 1
     assert quality["participants_with_issues"] == 1
+
+
+def test_resorted_form_tab_keeps_every_id_and_writes_nothing() -> None:
+    """Organizers sort/filter the form tab; that must not create rows or renumber ids."""
+    people = [
+        row(
+            name=f"p{i}",
+            email=f"p{i}@example.com",
+            phone=f"90000000{i:02d}",
+            team_name=f"Team {i % 3}",
+            role="leader" if i < 3 else "member",
+            timestamp=f"2026-11-{1 + i:02d} 10:00:00",
+        )
+        for i in range(9)
+    ]
+    rig = Rig(*people)
+    rig.service.ingest_form()
+    rig.sync.sync()
+    before = sorted((p.id, p.email, p.team_id) for p in rig.service.participants())
+    leaders_before = rig.leaders.get_all_values()
+
+    rig.form = form(*reversed(people))  # newest first
+    rig.service._form = SheetFormSource(rig.form)
+    again = rig.service.ingest_form()
+    assert (again.received, again.new) == (9, 0)
+    assert sorted((p.id, p.email, p.team_id) for p in rig.service.participants()) == before
+    assert rig.sync.sync().result.writes == 0
+    assert rig.leaders.get_all_values() == leaders_before

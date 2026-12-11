@@ -3,6 +3,7 @@
 from hackpilot.registration.domain.cleaning import assign_team_ids, clean, team_key
 from hackpilot.registration.domain.entities import (
     REJECTING_ISSUES,
+    ActionItem,
     CatalogEntry,
     Catalogs,
     CleaningReport,
@@ -23,6 +24,7 @@ from hackpilot.registration.domain.upload import UploadError, parse_upload
 
 __all__ = [
     "REJECTING_ISSUES",
+    "ActionItem",
     "CanonicalMatcher",
     "CatalogEntry",
     "Catalogs",

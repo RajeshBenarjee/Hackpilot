@@ -18,6 +18,7 @@ class LeaderOut(BaseModel):
     eta: str | None
     delay_minutes: int | None
     notes: str
+    registered_with_bot: bool  # has a Telegram chat id (the id itself is never exposed)
 
     @classmethod
     def from_leader(cls, leader: TeamLeader) -> "LeaderOut":
@@ -35,6 +36,7 @@ class LeaderOut(BaseModel):
             eta=leader.eta,
             delay_minutes=leader.delay_minutes,
             notes=leader.notes,
+            registered_with_bot=bool(leader.chat_id),
         )
 
 
@@ -42,6 +44,7 @@ class CampaignOut(BaseModel):
     started: list[str]
     failed: list[str]
     skipped: list[str]
+    skip_reasons: dict[str, str] = {}  # row_id -> why it was skipped
 
 
 class WebhookOut(BaseModel):

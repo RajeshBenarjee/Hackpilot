@@ -1,21 +1,28 @@
 """The cleaning pipeline: raw sign-ups -> participants, teams and a report. Pure.
 
-Ids are stable as long as raw rows are only ever appended:
+Ids do not depend on where a row sits in the sheet (re-sorting the form tab
+keeps every id). Rows are first put in submission order (form timestamp, then
+row content), and then:
 
 * team ids (``T001``...) number distinct team names in order of first
-  appearance across *all* raw rows (rejected ones included);
-* a participant id is ``P`` + the 1-based position of the earliest raw row in
-  its duplicate group, so later rows never renumber earlier participants.
+  submission across *all* raw rows (rejected ones included);
+* a participant id is ``P`` + a hash of the submission timestamp and the
+  normalized email (phone if there is no email) of the earliest row in its
+  duplicate group, so later duplicates never change it.
 """
 
+import hashlib
+import json
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 
 from hackpilot.core.phone import normalize_phone
+from hackpilot.core.privacy import mask_email, mask_phone
 from hackpilot.registration.domain.entities import (
     REJECTING_ISSUES,
+    ActionItem,
     Catalogs,
     CleaningReport,
     CleaningResult,
@@ -30,6 +37,7 @@ from hackpilot.registration.domain.entities import (
     Team,
 )
 from hackpilot.registration.domain.fields import canonical_fields
+from hackpilot.registration.domain.leaders import leader_rows
 from hackpilot.registration.domain.matching import CanonicalMatcher, match_key
 from hackpilot.registration.domain.normalize import (
     collapse,
@@ -71,11 +79,12 @@ class _Candidate:
 
 class _Matchers:
     def __init__(self, catalogs: Catalogs, threshold: int) -> None:
-        self.college = CanonicalMatcher(catalogs.colleges, threshold)
-        self.city = CanonicalMatcher(catalogs.cities, threshold)
-        self.state = CanonicalMatcher(catalogs.states, threshold)
-        self.station = CanonicalMatcher(catalogs.stations, threshold)
-        self.track = CanonicalMatcher(catalogs.tracks, threshold)
+        abbr = catalogs.abbreviations
+        self.college = CanonicalMatcher(catalogs.colleges, threshold, abbreviations=abbr)
+        self.city = CanonicalMatcher(catalogs.cities, threshold, abbreviations=abbr)
+        self.state = CanonicalMatcher(catalogs.states, threshold, abbreviations=abbr)
+        self.station = CanonicalMatcher(catalogs.stations, threshold, abbreviations=abbr)
+        self.track = CanonicalMatcher(catalogs.tracks, threshold, abbreviations=abbr)
         self.skill = CanonicalMatcher(catalogs.skills, threshold, fuzzy=False)
 
 
@@ -249,13 +258,25 @@ def _preference(cand: _Candidate) -> tuple[int, datetime, int]:
     return (cand.filled, cand.created_at or _NEVER, cand.ordinal)
 
 
-def _participant(group: list[_Candidate], team_ids: dict[str, str]) -> Participant:
+def _participant_id(first: _Candidate, taken: set[str]) -> str:
+    """``P`` + hash(timestamp, email/phone); lengthened on the (unlikely) clash."""
+    stamp = first.created_at.astimezone(UTC).isoformat() if first.created_at else ""
+    digest = hashlib.sha1(f"{stamp}|{first.email or first.phone}".encode()).hexdigest().upper()
+    size = 8
+    while f"P{digest[:size]}" in taken:
+        size += 2
+    pid = f"P{digest[:size]}"
+    taken.add(pid)
+    return pid
+
+
+def _participant(group: list[_Candidate], team_ids: dict[str, str], pid: str) -> Participant:
     best = max(group, key=_preference)
     issues = list(dict.fromkeys(best.issues))
     if len(group) > 1:
         issues.append(IssueCode.DUPLICATE_MERGED)
     return Participant(
-        id=f"P{group[0].ordinal + 1:04d}",
+        id=pid,
         name=best.name,
         email=best.email,
         phone=best.phone,
@@ -329,8 +350,25 @@ def _with_issues(p: Participant, extra: tuple[IssueCode, ...]) -> Participant:
     return replace(p, issues=p.issues + extra)
 
 
+def submission_order(
+    raws: Sequence[RawRegistration], rules: CleaningRules
+) -> list[RawRegistration]:
+    """Raw rows by form timestamp (rows without one last), ties by content."""
+
+    def key(raw: RawRegistration) -> tuple[int, datetime, str]:
+        stamp = canonical_fields(raw.data).get("timestamp", "")
+        when = parse_datetime(stamp, rules.timezone) or parse_datetime(
+            raw.received_at, rules.timezone
+        )
+        body = json.dumps(raw.data, sort_keys=True, ensure_ascii=False)
+        return (0, when, body) if when else (1, _NEVER, body)
+
+    return sorted(raws, key=key)
+
+
 def assign_team_ids(raws: Sequence[RawRegistration]) -> tuple[dict[str, str], dict[str, str]]:
-    """``(team_key -> team_id, team_id -> display name)`` by first appearance."""
+    """``(team_key -> team_id, team_id -> display name)`` by first appearance in
+    ``raws`` (pass them in :func:`submission_order`)."""
     ids: dict[str, str] = {}
     names: dict[str, str] = {}
     for raw in raws:
@@ -346,6 +384,7 @@ def clean(
     raws: Sequence[RawRegistration], catalogs: Catalogs, rules: CleaningRules
 ) -> CleaningResult:
     matchers = _Matchers(catalogs, rules.fuzzy_threshold)
+    raws = submission_order(raws, rules)
     team_ids, team_names = assign_team_ids(raws)
 
     accepted: list[_Candidate] = []
@@ -355,19 +394,34 @@ def clean(
         cand = _normalize_row(ordinal, raw, matchers, rules)
         reasons = tuple(i for i in cand.issues if i in REJECTING_ISSUES)
         if reasons:
-            rejected.append(RejectedRow(raw.raw_id, reasons))
+            rejected.append(
+                RejectedRow(
+                    raw.raw_id,
+                    reasons,
+                    name=cand.name,
+                    masked_email=mask_email(cand.email) if cand.email else "",
+                    masked_phone=mask_phone(cand.phone) if cand.phone else "",
+                    team_name=team_names.get(team_ids.get(cand.team_key, ""), ""),
+                )
+            )
             continue
         accepted.append(cand)
         standardized.update(cand.standardized)
 
     groups, merges = _dedupe(accepted)
-    participants = [_participant(group, team_ids) for group in groups]
+    taken: set[str] = set()
+    participants = [
+        _participant(group, team_ids, _participant_id(group[0], taken)) for group in groups
+    ]
     teams, participants = _teams(participants, team_names, rules)
 
     issue_counts: Counter[str] = Counter()
     for p in participants:
         issue_counts.update(code.value for code in set(p.issues))
     team_issue_counts: Counter[str] = Counter(code.value for team in teams for code in team.issues)
+    _callable, skipped = leader_rows(participants, teams, catalogs.station_modes())
+    names = {t.team_id: t.name for t in teams}
+    action_items = tuple(ActionItem(s.team_id, names[s.team_id], s.reason) for s in skipped)
     report = CleaningReport(
         raw_rows=len(raws),
         participants=len(participants),
@@ -377,5 +431,6 @@ def clean(
         issue_counts=dict(sorted(issue_counts.items())),
         team_issue_counts=dict(sorted(team_issue_counts.items())),
         standardized=dict(sorted(standardized.items())),
+        action_items=action_items,
     )
     return CleaningResult(tuple(participants), tuple(teams), report)

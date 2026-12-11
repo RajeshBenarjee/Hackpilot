@@ -35,20 +35,27 @@ def start_calls(container: ContainerDep) -> CampaignOut:
         report = container.campaign.start()
     except PortError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
-    return CampaignOut(started=report.started, failed=report.failed, skipped=report.skipped)
+    return CampaignOut(
+        started=report.started,
+        failed=report.failed,
+        skipped=report.skipped,
+        skip_reasons=report.skip_reasons,
+    )
 
 
 @router.post("/calls/{row_id}", dependencies=[Authorized])
 def call_one(row_id: str, container: ContainerDep) -> CampaignOut:
     """Call a single leader (used for the live test call)."""
     try:
-        outcome = container.campaign.call_leader(row_id)
+        outcome, reason = container.campaign.try_call(row_id)
     except LeaderNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     except PortError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
     report = CampaignOut(started=[], failed=[], skipped=[])
     getattr(report, outcome).append(row_id)
+    if reason:
+        report.skip_reasons[row_id] = reason
     return report
 
 

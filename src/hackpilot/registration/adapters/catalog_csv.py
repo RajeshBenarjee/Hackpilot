@@ -3,6 +3,9 @@
 Each file has a ``name`` column, an optional ``aliases`` column ("|"-separated)
 and any extra attribute columns (``state`` for cities, ``mode`` for stations).
 A missing file gives an empty list.
+
+``abbreviations.csv`` (``abbreviation,expansion``) lists word-level expansions
+applied to input and catalog spellings before matching (``univ`` -> ``university``).
 """
 
 import csv
@@ -39,9 +42,22 @@ def load_entries(path: Path) -> tuple[CatalogEntry, ...]:
     return tuple(entries)
 
 
+def load_abbreviations(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8", newline="") as fh:
+        return {
+            short: full
+            for row in csv.DictReader(fh)
+            if (short := (row.get("abbreviation") or "").strip())
+            and (full := (row.get("expansion") or "").strip())
+        }
+
+
 def load_catalogs(directory: Path) -> Catalogs:
-    return Catalogs(**{field: load_entries(directory / file) for field, file in FILES.items()})
+    entries = {field: load_entries(directory / file) for field, file in FILES.items()}
+    return Catalogs(**entries, abbreviations=load_abbreviations(directory / "abbreviations.csv"))
 
 
 def station_modes(catalogs: Catalogs) -> dict[str, str]:
-    return {e.name: e.attrs.get("mode", "") for e in catalogs.stations}
+    return catalogs.station_modes()

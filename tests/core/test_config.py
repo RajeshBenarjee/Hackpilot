@@ -12,6 +12,7 @@ CORE_FIELDS = {
     "google_worksheet_name",
     "telegram_bot_token",
     "telegram_organizer_chat_id",
+    "telegram_bot_username",
     "telegram_coordinator_chat_ids",
     "auto_approve",
     "proposals_tab",

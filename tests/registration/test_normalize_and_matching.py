@@ -12,6 +12,7 @@ from hackpilot.registration.domain import (
 )
 from hackpilot.registration.domain.exceptions import InvalidRulesError
 from hackpilot.registration.domain.fields import canonical_fields, header_key
+from hackpilot.registration.domain.matching import distinctive
 from hackpilot.registration.domain.normalize import (
     normalize_email,
     normalize_gender,
@@ -171,3 +172,43 @@ def test_matcher_without_fuzzy_or_entries() -> None:
 def test_rules_are_validated(kwargs: dict[str, int]) -> None:
     with pytest.raises(InvalidRulesError):
         CleaningRules(**kwargs)  # type: ignore[arg-type]
+
+
+ABBREVIATIONS = {"univ": "university", "engg": "engineering", "inst": "institute", "jn": "junction"}
+CATALOG_COLLEGES = (
+    CatalogEntry("Osmania University", aliases=("OU",)),
+    CatalogEntry("IIT Hyderabad", aliases=("Indian Institute of Technology Hyderabad",)),
+    CatalogEntry("CBIT Hyderabad"),
+    CatalogEntry("RV College of Engineering"),
+    CatalogEntry("St Martins Engineering College"),
+    CatalogEntry("College of Engineering Pune"),
+)
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Osmania Univ", "Osmania University"),  # abbreviation table
+        ("University, Osmania", "Osmania University"),  # word order (token_sort_ratio)
+        ("Osmaniya Univercity", "Osmania University"),  # typos, incl. in a generic word
+        ("C.B.I.T Hyderabad", "CBIT Hyderabad"),  # initialism
+        ("RV Colege of Engg", "RV College of Engineering"),
+        ("College of Engg, Pune", "College of Engineering Pune"),
+        ("Indian Inst of Technology Hyderabad", "IIT Hyderabad"),
+        # different places that merely share generic words stay unmatched (flagged)
+        ("Stanford University", None),
+        ("Hyderabad Institute of Technology", None),
+        ("St Marys Engineering College", None),
+        ("ABC College of Engineering", None),
+        ("College of Engineering", None),
+    ],
+)
+def test_matcher_rules(text: str, expected: str | None) -> None:
+    m = CanonicalMatcher(CATALOG_COLLEGES, threshold=85, abbreviations=ABBREVIATIONS)
+    found = m.match(text)
+    assert (found.entry.name if found else None) == expected
+
+
+def test_generic_words_are_not_what_makes_a_match() -> None:
+    assert distinctive("st martins engineering colege") == "martins st"
+    assert distinctive("college of engineering") == ""

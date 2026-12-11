@@ -3,8 +3,9 @@
 import logging
 from dataclasses import replace
 
-from hackpilot.arrival.domain import DomainError, TeamLeader, to_e164
+from hackpilot.arrival.domain import TeamLeader
 from hackpilot.arrival.ports import StatusRepository
+from hackpilot.core.phone import normalize_phone
 
 logger = logging.getLogger(__name__)
 
@@ -20,16 +21,12 @@ class LeaderRegistrationService:
         Known limit: the row is rewritten from a fresh read, so a status written
         by a concurrent call result in the same instant could be overwritten.
         """
-        try:
-            wanted = to_e164(phone)
-        except DomainError:
+        wanted = normalize_phone(phone)
+        if wanted is None:
             return []
         updated: list[TeamLeader] = []
         for leader in self._repository.list_all():
-            try:
-                if to_e164(leader.phone) != wanted:
-                    continue
-            except DomainError:
+            if normalize_phone(leader.phone) != wanted:
                 continue
             registered = replace(leader, chat_id=chat_id)
             if registered != leader:
@@ -37,3 +34,17 @@ class LeaderRegistrationService:
             updated.append(registered)
         logger.info("Telegram registration", extra={"matched_rows": [x.row_id for x in updated]})
         return updated
+
+    def register_console_chats(self) -> list[str]:
+        """MODE=fake only: give every leader without a chat a console chat id
+        (``console-<row_id>``), so the Telegram talk-link flow can be demoed with
+        messages printed to the console. Existing chat ids are never changed."""
+        assigned: list[str] = []
+        for leader in self._repository.list_all():
+            if leader.chat_id:
+                continue
+            self._repository.update(replace(leader, chat_id=f"console-{leader.row_id}"))
+            assigned.append(leader.row_id)
+        if assigned:
+            logger.info("Fake console chats assigned", extra={"rows": assigned})
+        return assigned

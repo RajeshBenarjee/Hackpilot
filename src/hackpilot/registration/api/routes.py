@@ -123,6 +123,7 @@ def leaders_sync(reg: RegistrationDep) -> dict[str, Any]:
         "unchanged": r.unchanged,
         "writes": r.writes,
         "skipped": [{"team_id": s.team_id, "reason": s.reason} for s in outcome.skipped],
+        "conflicts": [{"team_id": t, "reason": reason} for t, reason in r.conflicts],
     }
 
 

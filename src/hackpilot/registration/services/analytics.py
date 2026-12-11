@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable
 from datetime import datetime, timedelta
 from typing import Any
 
-from hackpilot.registration.domain import CleaningReport, Gender, Participant
+from hackpilot.registration.domain import CleaningReport, Gender, IssueCode, Participant
 from hackpilot.registration.ports import ParticipantStore
 
 UNKNOWN = "(unknown)"
@@ -80,8 +80,17 @@ def report_to_dict(report: CleaningReport) -> dict[str, Any]:
         "participants": report.participants,
         "teams": report.teams,
         "rejected": [
-            {"raw_id": r.raw_id, "reasons": [c.value for c in r.reasons]} for r in report.rejected
+            {
+                "raw_id": r.raw_id,
+                "reasons": [c.value for c in r.reasons],
+                "name": r.name,
+                "email": r.masked_email,
+                "phone": r.masked_phone,
+                "team": r.team_name,
+            }
+            for r in report.rejected
         ],
+        "action_items": action_items(report),
         "rejected_by_reason": dict(
             sorted(Counter(c.value for r in report.rejected for c in r.reasons).items())
         ),
@@ -94,6 +103,26 @@ def report_to_dict(report: CleaningReport) -> dict[str, Any]:
         "team_issue_counts": dict(report.team_issue_counts),
         "standardized": dict(report.standardized),
     }
+
+
+def action_items(report: CleaningReport) -> list[dict[str, str]]:
+    """What organizers must fix: teams arrival cannot call, consent to collect."""
+    items = [
+        {"kind": "team", "id": a.team_id, "title": a.team_name, "reason": a.reason}
+        for a in report.action_items
+    ]
+    items += [
+        {
+            "kind": "registration",
+            "id": r.raw_id,
+            "title": r.name or "(no name)",
+            "reason": "no consent: ask them to re-submit with consent"
+            if IssueCode.NO_CONSENT in r.reasons
+            else ", ".join(c.value for c in r.reasons),
+        }
+        for r in report.rejected
+    ]
+    return items
 
 
 def data_quality(report: CleaningReport, participants: list[Participant]) -> dict[str, Any]:
@@ -136,6 +165,7 @@ class AnalyticsService:
 
     def summary(self) -> dict[str, Any]:
         people = self._people()
+        report = self._report()
         return {
             "participants": len(people),
             "teams": len(self._store.teams()),
@@ -149,5 +179,6 @@ class AnalyticsService:
             "accommodation": accommodation_by_gender(people),
             "arrivals": arrival_histogram(people),
             "sources": counts(p.source for p in people),
-            "data_quality": data_quality(self._report(), people),
+            "data_quality": data_quality(report, people),
+            "action_items": action_items(report),
         }

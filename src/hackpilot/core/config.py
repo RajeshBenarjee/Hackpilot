@@ -38,6 +38,8 @@ class CoreSettings(BaseSettings):
 
     telegram_bot_token: SecretStr | None = None
     telegram_organizer_chat_id: str = ""
+    # Bot @username without the @, for registration invites (https://t.me/<username>).
+    telegram_bot_username: str = ""
     telegram_coordinator_chat_ids: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("telegram_coordinator_chat_ids", mode="before")

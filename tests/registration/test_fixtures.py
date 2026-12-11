@@ -62,6 +62,11 @@ def test_planted_dirt_is_found_exactly() -> None:
     assert report["standardized"]["college"] == 8 and report["standardized"]["email"] == 2
     rows, skipped = leader_rows(result.participants, result.teams, station_modes(catalogs))
     assert len(rows) == 23 and {s.team_id for s in skipped} == {"T007", "T013"}
+    # the same two teams are action items in the cleaning report, with the reason
+    assert {(a.team_id, a.reason) for a in result.report.action_items} == {
+        ("T007", "team has no leader: mark one member as leader"),
+        ("T013", "team has 2 leaders: mark exactly one as leader"),
+    }
 
 
 def test_rooms_and_judges_for_later_milestones() -> None:

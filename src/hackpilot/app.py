@@ -14,18 +14,20 @@ from typing import Any
 from fastapi import FastAPI
 
 from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository
+from hackpilot.arrival.api.invite_routes import router as invite_router
 from hackpilot.arrival.api.routes import router as arrival_router
 from hackpilot.arrival.api.talk_routes import router as talk_router
 from hackpilot.arrival.config import ArrivalSettings
 from hackpilot.arrival.container import Container as ArrivalContainer
 from hackpilot.arrival.container import build_container as build_arrival
+from hackpilot.arrival.services.invites import INVITE_KIND
 from hackpilot.core.api_auth import OrganizerVerifier
 from hackpilot.core.config import Mode
 from hackpilot.core.events import EventBus, InMemoryEventBus
 from hackpilot.core.proposals import ProposalService
 from hackpilot.core.proposals.api import router as proposals_router
 from hackpilot.core.proposals.sheet import SheetAuditLog, SheetProposalRepository
-from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS
+from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS, OWNER_COLUMN
 from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.wiring import open_spreadsheet
@@ -67,7 +69,8 @@ def build_hackpilot(
     events = events or InMemoryEventBus()
 
     leaders_tab = spreadsheet.worksheet(settings.google_worksheet_name)
-    SheetTable(leaders_tab, LEADERS_COLUMNS).ensure_header()  # arrival needs the header
+    # Arrival needs the header; the ownership column guards rows people typed in.
+    SheetTable(leaders_tab, (*LEADERS_COLUMNS, OWNER_COLUMN)).ensure_header()
 
     proposals = ProposalService(
         SheetProposalRepository(spreadsheet.worksheet(settings.proposals_tab)),
@@ -80,6 +83,7 @@ def build_hackpilot(
         events=events,
         **arrival_overrides,
     )
+    proposals.register(INVITE_KIND, arrival.invites.execute)
     registration = build_registration(settings, spreadsheet, events=events)
     return HackPilot(settings, spreadsheet, events, proposals, arrival, registration)
 
@@ -104,6 +108,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
     for router in (
         arrival_router,
         talk_router,
+        invite_router,
         registration_router,
         analytics_router,
         proposals_router,

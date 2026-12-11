@@ -20,7 +20,18 @@ def bar(rows: list[dict[str, Any]], label: str = "value", value: str = "count") 
     st.bar_chart(pd.DataFrame(rows).set_index(label)[value])
 
 
+def action_items(items: list[dict[str, Any]]) -> None:
+    if not items:
+        st.success("No action items: every team can be called.")
+        return
+    st.subheader(f"Action items ({len(items)})")
+    for item in items:
+        label = "Team" if item["kind"] == "team" else "Registration"
+        st.warning(f"**{label} {item['id']} · {item['title']}**: {item['reason']}")
+
+
 def overview(summary: dict[str, Any]) -> None:
+    action_items(summary["action_items"])
     quality = summary["data_quality"]
     cols = st.columns(4)
     cols[0].metric("Participants", summary["participants"])
@@ -80,7 +91,7 @@ def data_quality(report: dict[str, Any]) -> None:
     st.json(report["team_issue_counts"])
     st.subheader("Values standardised")
     st.json(report["standardized"])
-    st.subheader("Rejected rows")
+    st.subheader("Rejected rows (contact details masked)")
     st.dataframe(pd.DataFrame(report["rejected"]))
     st.subheader("Merged duplicates")
     st.dataframe(pd.DataFrame(report["merges"]))
@@ -113,7 +124,14 @@ def live_arrivals(client: HackPilotClient) -> None:
         st.caption("The Leaders tab is empty: ingest registrations first.")
         return
     frame = pd.DataFrame(rows)
+    frame["registered with bot"] = frame.pop("registered_with_bot").map({True: "yes", False: "no"})
     st.bar_chart(frame["status"].value_counts())
+    unregistered = int((frame["registered with bot"] == "no").sum())
+    if unregistered:
+        st.warning(f"{unregistered} leader(s) are not registered with the Telegram bot.")
+        if st.button("Send registration invite (creates a Proposal)"):
+            proposal = client.propose_invites()
+            st.info(proposal["title"] if proposal else "Everyone is registered already.")
     st.dataframe(frame)
 
 
@@ -130,6 +148,8 @@ def sidebar(client: HackPilotClient) -> None:
             f"{result['inserted']} added, {result['updated']} updated, "
             f"{len(result['skipped'])} skipped"
         )
+        for conflict in result["conflicts"]:
+            st.sidebar.warning(f"{conflict['team_id']}: {conflict['reason']}")
 
 
 def main() -> None:

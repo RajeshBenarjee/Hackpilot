@@ -4,8 +4,10 @@ import httpx
 from pydantic import SecretStr
 
 from hackpilot.arrival.adapters.sheet_mapper import format_datetime
-from hackpilot.arrival.domain import DomainError, TeamLeader, to_e164
+from hackpilot.arrival.domain import TeamLeader
 from hackpilot.arrival.ports import CallProvider, CallProviderError
+from hackpilot.core.phone import normalize_phone
+from hackpilot.core.privacy import mask_phone
 
 VAPI_API = "https://api.vapi.ai"
 
@@ -33,10 +35,9 @@ class VapiCallProvider(CallProvider):
         self._client = client
 
     def build_request(self, leader: TeamLeader) -> dict[str, object]:
-        try:
-            number = to_e164(leader.phone)
-        except DomainError as exc:
-            raise CallProviderError(str(exc)) from exc
+        number = normalize_phone(leader.phone)
+        if number is None:
+            raise CallProviderError(f"Not a valid phone number: {mask_phone(leader.phone)}")
         variables = {
             "row_id": leader.row_id,
             "leader_name": leader.name,

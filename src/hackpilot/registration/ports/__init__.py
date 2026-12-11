@@ -46,6 +46,9 @@ class BoardSyncResult:
     updated: int
     unchanged: int
     writes: int  # worksheet write calls made
+    # Rows left alone because the tab already has a row we did not create with
+    # the same row_id or the same leader phone: (team_id, reason).
+    conflicts: tuple[tuple[str, str], ...] = ()
 
 
 class LeaderBoard(ABC):
@@ -53,7 +56,9 @@ class LeaderBoard(ABC):
 
     @abstractmethod
     def upsert(self, rows: Sequence[LeaderRow]) -> BoardSyncResult:
-        """Insert new rows; on existing rows touch only registration-owned columns."""
+        """Insert new rows; on rows it created, touch only registration-owned columns.
+
+        Never deletes a row and never writes to a row it did not create."""
 
 
 __all__ = [

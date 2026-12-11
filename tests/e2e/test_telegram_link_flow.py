@@ -83,7 +83,9 @@ def report(attempt_id: str, **kwargs: Any) -> dict[str, Any]:
 
 def test_link_talk_webhook_updates_sheet_and_alerts(world: World, client: TestClient) -> None:
     started = client.post("/start-calls", headers=AUTH).json()
-    assert started["started"] == ["L001", "L002"] and started["failed"] == ["L003"]
+    assert started["started"] == ["L001", "L002"] and started["failed"] == []
+    assert started["skipped"] == ["L003"]
+    assert started["skip_reasons"] == {"L003": "not registered with bot"}
     assert world.status("L001") is TravelStatus.CALLING
     token = world.token_for("555")
 
@@ -124,11 +126,15 @@ def test_link_talk_webhook_updates_sheet_and_alerts(world: World, client: TestCl
     assert [name for name, _ in world.notifier.coordinator] == ["Coord A"]
     assert "has reached Test Junction" in world.notifier.coordinator[0][1]
 
-    # The unregistered leader escalated straight away with a clear reason.
-    world.scheduler.advance(0)  # the immediate retry (delay 0) also fails
-    assert world.status("L003") is TravelStatus.ESCALATED
-    l003 = [m for m in world.notifier.organizer if "Leader L003" in m]
-    assert l003 and "/start" in l003[0]
+    # The unregistered leader was skipped untouched: still PENDING, no attempt used,
+    # nobody escalated. Organizers see "registered with bot: no" instead.
+    world.scheduler.advance(0)
+    assert world.status("L003") is TravelStatus.PENDING
+    assert world.repo.get("L003").attempts == 0
+    assert not [m for m in world.notifier.organizer if "L003" in m]
+    rows = {r["row_id"]: r for r in client.get("/status", headers=AUTH).json()}
+    assert rows["L003"]["registered_with_bot"] is False
+    assert rows["L001"]["registered_with_bot"] is True
 
 
 def test_ignored_link_gets_reminder_then_escalates(world: World, client: TestClient) -> None:

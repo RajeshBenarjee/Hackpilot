@@ -13,3 +13,8 @@ class CallProvider(ABC):
         The call's result arrives later (e.g. via webhook) and is tagged with
         ``leader.row_id``. Raises ``CallProviderError`` if the call cannot start.
         """
+
+    def unreachable_reason(self, leader: TeamLeader) -> str | None:
+        """Why ``leader`` cannot be called through this provider at all (checked
+        before anything changes), or ``None``. Such leaders are skipped, not failed."""
+        return None

@@ -97,3 +97,11 @@ class RegistrationsUpdated(DomainEvent):
     participants: int
     teams: int
     rejected: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class LeadersSynced(DomainEvent):
+    """Registration wrote team leaders into the shared ``Leaders`` tab (counts only)."""
+
+    inserted: int
+    updated: int

@@ -6,9 +6,7 @@ from hackpilot.arrival.domain import TeamLeader
 from hackpilot.arrival.ports import CallProvider, CallProviderError, LinkTokenStore
 from hackpilot.core.telegram.bot_api import TelegramApiError, TelegramBot
 
-NOT_REGISTERED = (
-    "Leader is not registered with the Telegram bot (ask them to open the bot and send /start)"
-)
+NOT_REGISTERED = "not registered with bot"
 
 
 class TelegramLinkCallProvider(CallProvider):
@@ -32,6 +30,9 @@ class TelegramLinkCallProvider(CallProvider):
         self._tokens = tokens
         self._base = base
         self._ttl_minutes = link_ttl_minutes
+
+    def unreachable_reason(self, leader: TeamLeader) -> str | None:
+        return None if leader.chat_id else NOT_REGISTERED
 
     def place_call(self, leader: TeamLeader) -> str:
         if not leader.chat_id:

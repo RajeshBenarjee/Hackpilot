@@ -102,8 +102,24 @@ class Team:
 
 @dataclass(frozen=True, slots=True)
 class RejectedRow:
+    """A raw row left out of Participants. Contact details are masked (never raw),
+    enough for an organizer to recognise and follow up (e.g. ask for consent)."""
+
     raw_id: str
     reasons: tuple[IssueCode, ...]
+    name: str = ""
+    masked_email: str = ""
+    masked_phone: str = ""
+    team_name: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ActionItem:
+    """A team arrival cannot call yet, and why (same list the leader sync skips)."""
+
+    team_id: str
+    team_name: str
+    reason: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +139,7 @@ class CleaningReport:
     issue_counts: Mapping[str, int]  # IssueCode -> participants carrying it
     team_issue_counts: Mapping[str, int]  # IssueCode -> teams carrying it
     standardized: Mapping[str, int]  # field -> values rewritten to a canonical form
+    action_items: tuple[ActionItem, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,6 +166,12 @@ class Catalogs:
     stations: tuple[CatalogEntry, ...] = ()  # attrs: mode (train|bus)
     tracks: tuple[CatalogEntry, ...] = ()
     skills: tuple[CatalogEntry, ...] = ()  # exact/alias match only
+    # word-level expansions used before matching, e.g. {"univ": "university"}
+    abbreviations: Mapping[str, str] = field(default_factory=dict)
+
+    def station_modes(self) -> dict[str, str]:
+        """Station name -> travel mode (train/bus) from the station catalog."""
+        return {e.name: e.attrs.get("mode", "") for e in self.stations}
 
 
 @dataclass(frozen=True, slots=True)

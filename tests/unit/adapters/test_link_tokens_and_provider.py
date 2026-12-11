@@ -101,9 +101,12 @@ def test_second_attempt_is_a_reminder_with_a_new_link() -> None:
 
 def test_unregistered_leader_cannot_be_called() -> None:
     bot = FakeTelegramBot()
-    with pytest.raises(CallProviderError, match="/start"):
-        provider(bot, InMemoryLinkTokenStore(1800)).place_call(make_leader("L001"))
-    assert bot.sent == [] and "/start" in NOT_REGISTERED
+    links = provider(bot, InMemoryLinkTokenStore(1800))
+    assert links.unreachable_reason(make_leader("L001")) == NOT_REGISTERED
+    assert links.unreachable_reason(make_leader("L001", chat_id="5")) is None
+    with pytest.raises(CallProviderError, match="not registered with bot"):
+        links.place_call(make_leader("L001"))
+    assert bot.sent == []
 
 
 def test_telegram_failure_becomes_call_provider_error() -> None:

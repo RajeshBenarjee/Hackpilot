@@ -25,6 +25,7 @@ class CampaignReport:
     started: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    skip_reasons: dict[str, str] = field(default_factory=dict)  # row_id -> why
 
 
 class CallCampaignService:
@@ -69,20 +70,42 @@ class CallCampaignService:
     def start(self) -> CampaignReport:
         report = CampaignReport()
         for leader in self._repository.get_pending():
-            outcome = self.call_leader(leader.row_id)
+            outcome, reason = self.try_call(leader.row_id)
             getattr(report, outcome).append(leader.row_id)
-        logger.info("Campaign started", extra={"started": report.started, "failed": report.failed})
+            if reason:
+                report.skip_reasons[leader.row_id] = reason
+        logger.info(
+            "Campaign started",
+            extra={
+                "started": report.started,
+                "failed": report.failed,
+                "skipped": report.skipped,
+            },
+        )
         return report
 
     def call_leader(self, row_id: str) -> str:
         """Call one leader. Returns "started", "failed" or "skipped"."""
+        return self.try_call(row_id)[0]
+
+    def try_call(self, row_id: str) -> tuple[str, str]:
+        """Like :meth:`call_leader`, plus the reason when the leader was skipped.
+
+        A leader the provider cannot reach at all (e.g. not registered with the
+        Telegram bot) is skipped *before* anything changes: status, attempts and
+        events stay as they were, and nobody is escalated.
+        """
         with self._lock:
             leader = self._repository.get(row_id)
             if leader.status not in CALLABLE_STATUSES:
                 logger.info(
                     "Not calling leader", extra={"row_id": row_id, "status": leader.status.value}
                 )
-                return "skipped"
+                return "skipped", f"status is {leader.status.value}"
+            unreachable = self._call_provider.unreachable_reason(leader)
+            if unreachable:
+                logger.info("Leader not reachable", extra={"row_id": row_id, "reason": unreachable})
+                return "skipped", unreachable
             calling = leader.start_call()
             self._repository.update(calling)
         publish_status_change(self._events, leader, calling)
@@ -97,7 +120,7 @@ class CallCampaignService:
                     notes=f"Call could not be placed: {exc}",
                 )
             )
-            return "failed"
+            return "failed", ""
         with self._lock:
             self._active_calls[row_id] = call_id
             self._call_rows[call_id] = row_id
@@ -107,7 +130,7 @@ class CallCampaignService:
         logger.info(
             "Call placed", extra={"row_id": row_id, "call_id": call_id, "attempt": calling.attempts}
         )
-        return "started"
+        return "started", ""
 
     def row_for_call(self, call_id: str) -> str | None:
         with self._lock:

@@ -79,6 +79,7 @@ def build_registration(
         store,
         SheetLeaderBoard(spreadsheet.worksheet(settings.google_worksheet_name)),
         station_modes(catalogs),
+        events=events,
     )
     registrations = RegistrationService(
         SheetRawRegistrationStore(spreadsheet.worksheet(settings.raw_registrations_tab)),

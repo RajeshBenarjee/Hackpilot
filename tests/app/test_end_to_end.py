@@ -69,6 +69,14 @@ def test_fake_mode_end_to_end(world: World, client: TestClient) -> None:
     report = ingest["report"]
     assert (report["participants"], report["teams"], report["duplicates_merged"]) == (100, 25, 6)
     assert len(report["rejected"]) == 5
+    no_consent = [r for r in report["rejected"] if r["reasons"] == ["NO_CONSENT"]]
+    assert len(no_consent) == 3 and all("***" in r["email"] for r in no_consent)
+    items = client.get("/analytics/summary").json()["action_items"]
+    assert [(i["kind"], i["id"]) for i in items if i["kind"] == "team"] == [
+        ("team", "T007"),
+        ("team", "T013"),
+    ]
+    assert sum(1 for i in items if i["reason"].startswith("no consent")) == 3
     assert world.updates[-1].participants == 100
 
     synced = statuses(client)
@@ -175,3 +183,31 @@ def test_organizer_key_protects_feature_endpoints() -> None:
         assert client.get("/proposals").status_code == 401
         ok = client.get("/analytics/summary", headers={"X-Organizer-Key": "organizer-secret-1"})
         assert ok.status_code == 200
+
+
+def test_fake_telegram_link_channel_reaches_synced_leaders() -> None:
+    """MODE=fake with the default Telegram link channel: synced leaders get console
+    chat ids, so /start-calls sends talk links (printed) instead of failing."""
+    world = World(call_channel=CallChannel.TELEGRAM_LINK)
+    with TestClient(create_app(world.hp)) as client:
+        client.post("/registration/ingest-form")
+        rows = client.get("/status").json()
+        assert len(rows) == 23 and all(r["registered_with_bot"] for r in rows)
+        started = client.post("/start-calls").json()
+        assert (len(started["started"]), started["failed"], started["skipped"]) == (23, [], [])
+        assert client.get("/bot-invites").json() == []
+        assert client.post("/bot-invites").json() is None
+
+
+def test_bot_invite_proposal_round_trip(world: World, client: TestClient) -> None:
+    """Phone channel: nobody gets console chats, so all 23 are unregistered."""
+    client.post("/registration/ingest-form")
+    assert len(client.get("/bot-invites").json()) == 23
+    proposal = client.post("/bot-invites").json()
+    assert proposal["kind"] == "arrival.bot_invite" and proposal["status"] == "PENDING"
+    assert len(proposal["payload"]["row_ids"]) == 23
+    done = client.post(f"/proposals/{proposal['id']}/approve", json={"by": "asha"}).json()
+    assert done["status"] == "EXECUTED" and done["result"].startswith("23 invite(s) sent")
+    assert len(world.notifier.organizer) == 23  # no coordinators assigned yet
+    audit = client.get("/audit-log").json()
+    assert audit[-1]["proposal_id"] == proposal["id"]

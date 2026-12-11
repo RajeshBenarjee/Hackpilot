@@ -5,8 +5,9 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository
+from hackpilot.core.paths import PROJECT_ROOT
 from hackpilot.core.ports import RepositoryError
-from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS
+from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS, OWNER_COLUMN
 from hackpilot.core.sheets.worksheet import InMemoryWorksheet
 from hackpilot.registration.adapters.catalog_csv import load_catalogs, station_modes
 from hackpilot.registration.adapters.records import record_to_participant, record_to_team
@@ -52,10 +53,20 @@ def test_form_source_gives_stable_row_ids() -> None:
         ]
     )
     rows = SheetFormSource(ws).fetch()
-    assert [(r.raw_id, r.received_at, r.data["Full Name"]) for r in rows] == [
-        ("F00002", "2026-11-01 10:00:00", "Asha"),
-        ("F00004", "2026-11-02 10:00:00", "Ravi"),
+    assert [(r.received_at, r.data["Full Name"]) for r in rows] == [
+        ("2026-11-01 10:00:00", "Asha"),
+        ("2026-11-02 10:00:00", "Ravi"),
     ]
+    assert all(r.raw_id.startswith("F-") and len(r.raw_id) == 14 for r in rows)
+    # Sorting the tab (here: newest first) keeps every id.
+    resorted = InMemoryWorksheet(
+        [
+            ["Timestamp", "Full Name"],
+            ["2026-11-02 10:00:00", "Ravi"],
+            ["2026-11-01 10:00:00", "Asha"],
+        ]
+    )
+    assert {r.raw_id for r in SheetFormSource(resorted).fetch()} == {r.raw_id for r in rows}
 
 
 def test_participant_store_round_trips() -> None:
@@ -112,8 +123,9 @@ def test_leader_board_inserts_then_reruns_without_writes() -> None:
     first = board.upsert([leader("T001"), leader("T002", leader_name="Ravi")])
     assert (first.inserted, first.updated, first.unchanged, first.writes) == (2, 0, 0, 1)
     values = ws.get_all_values()
-    assert tuple(values[0]) == LEADERS_COLUMNS
+    assert tuple(values[0]) == (*LEADERS_COLUMNS, OWNER_COLUMN)
     record = dict(zip(values[0], values[1], strict=True))
+    assert record[OWNER_COLUMN] == "registration"
     assert record["status"] == "PENDING" and record["attempts"] == "0" and record["reached"] == "no"
     assert record["expected_arrival"] == "2026-12-20 09:30"
     writes_before = ws.update_count
@@ -147,6 +159,52 @@ def test_leader_board_updates_only_registration_columns() -> None:
     after = repo.get("T001")
     assert (after.station, after.phone) == ("Kacheguda", "+919123456780")
     assert (after.status.value, after.attempts, after.coordinator) == ("CALLING", 1, "Priya Sharma")
+
+
+def test_leader_board_never_touches_rows_it_did_not_create() -> None:
+    """Live safety: an organizer typed rows into an existing 16-column Leaders tab."""
+    manual = {
+        "row_id": "T001",  # same id as a team
+        "leader_name": "Manual Entry",
+        "phone": "9000000099",
+        "group_name": "VIP guests",
+        "mode": "bus",
+        "station": "MGBS",
+        "expected_arrival": "2026-12-20 08:00",
+        "coordinator": "Priya",
+        "status": "CONFIRMED",
+        "reached": "yes",
+        "attempts": "2",
+    }
+    same_leader = manual | {
+        "row_id": "L900",
+        "leader_name": "Asha (typed)",
+        "phone": "098765 43210",
+    }  # T003's leader, other format
+    unrelated = manual | {"row_id": "L901", "phone": "9000000098"}
+    ws = InMemoryWorksheet(
+        [list(LEADERS_COLUMNS)]
+        + [[r.get(c, "") for c in LEADERS_COLUMNS] for r in (manual, same_leader, unrelated)]
+    )
+    manual_rows = [row[: len(LEADERS_COLUMNS)] for row in ws.get_all_values()[1:4]]
+    board = SheetLeaderBoard(ws)
+    teams = [
+        leader("T001", phone="+919111111111"),
+        leader("T002", phone="+919222222222", leader_name="Ravi"),
+        leader("T003"),  # phone +919876543210, already typed in as L900
+    ]
+    for _ in range(2):
+        result = board.upsert(teams)
+        assert dict(result.conflicts) == {
+            "T001": "row T001 exists and was not created by registration",
+            "T003": "leader is already on the tab as L900 (not ours)",
+        }
+    values = ws.get_all_values()
+    assert values[0] == [*LEADERS_COLUMNS, OWNER_COLUMN]  # column appended, nothing moved
+    assert [row[: len(LEADERS_COLUMNS)] for row in values[1:4]] == manual_rows
+    assert [row[-1] for row in values[1:4]] == ["", "", ""]
+    assert [row[0] for row in values] == ["row_id", "T001", "L900", "L901", "T002"]
+    assert values[4][-1] == "registration"
 
 
 def test_upload_parsing() -> None:
@@ -193,3 +251,13 @@ def test_project_catalogs_load() -> None:
     catalogs = load_catalogs(PROJECT_ROOT / "data" / "catalogs")
     assert len(catalogs.colleges) >= 15 and len(catalogs.stations) >= 5
     assert set(station_modes(catalogs).values()) == {"train", "bus"}
+
+
+def test_abbreviation_table_loads(tmp_path: Path) -> None:
+    (tmp_path / "abbreviations.csv").write_text(
+        "abbreviation,expansion\nUniv , university\n,missing\nengg,\n", encoding="utf-8"
+    )
+    assert load_catalogs(tmp_path).abbreviations == {"Univ": "university"}
+    assert load_catalogs(tmp_path / "nowhere").abbreviations == {}
+    project = load_catalogs(PROJECT_ROOT / "data" / "catalogs").abbreviations
+    assert project["univ"] == "university" and project["jn"] == "junction"

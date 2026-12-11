@@ -10,7 +10,7 @@ from hackpilot.core.sheets.leaders_tab import (
     LEADERS_TIMEZONE,
     TRAVEL_MODES,
 )
-from hackpilot.registration.domain.entities import Participant, Team
+from hackpilot.registration.domain.entities import IssueCode, Participant, Role, Team
 
 _TZ = ZoneInfo(LEADERS_TIMEZONE)
 
@@ -60,7 +60,7 @@ def leader_rows(
         leader = by_id.get(team.leader_participant_id)
         mode = station_modes.get(leader.arrival_station, "") if leader else ""
         if leader is None:
-            reason = "team does not have exactly one leader"
+            reason = _no_leader_reason(team, participants)
         elif not leader.phone:
             reason = "leader has no valid phone"
         elif not leader.arrival_station:
@@ -84,3 +84,12 @@ def leader_rows(
             continue
         skipped.append(SkippedTeam(team.team_id, reason))
     return rows, skipped
+
+
+def _no_leader_reason(team: Team, participants: Sequence[Participant]) -> str:
+    if IssueCode.TEAM_MULTIPLE_LEADERS in team.issues:
+        count = sum(1 for p in participants if p.team_id == team.team_id and p.role is Role.LEADER)
+        return f"team has {count} leaders: mark exactly one as leader"
+    if IssueCode.TEAM_NO_LEADER in team.issues:
+        return "team has no leader: mark one member as leader"
+    return "team leader is not among the participants"
