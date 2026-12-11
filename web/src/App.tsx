@@ -8,6 +8,7 @@ import { homeFor, type Role, useSession } from "@/api/session";
 import { Layout } from "@/components/layout";
 import { ErrorState, Loading } from "@/components/page";
 import { ApprovalsPage } from "@/pages/approvals";
+import { ArrivalsPage } from "@/pages/arrivals";
 import { AuditPage, SettingsPage } from "@/pages/audit";
 import { LoginPage } from "@/pages/login";
 import { OverviewPage } from "@/pages/overview";
@@ -69,6 +70,7 @@ export const routes = [
       { index: true, element: <Only roles={admin}><OverviewPage /></Only> },
       { path: "approvals", element: <Only roles={admin}><ApprovalsPage /></Only> },
       { path: "registrations", element: <Only roles={admin}><RegistrationsPage /></Only> },
+      { path: "arrivals", element: <Only roles={["admin", "coordinator"]}><ArrivalsPage /></Only> },
       { path: "audit", element: <Only roles={admin}><AuditPage /></Only> },
       { path: "settings", element: <Only roles={admin}><SettingsPage /></Only> },
       { path: "*", element: <NotFound /> },

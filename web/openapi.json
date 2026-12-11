@@ -1486,6 +1486,35 @@
         "title": "Unassigned",
         "type": "object"
       },
+      "UnregisteredOut": {
+        "description": "A leader with no Telegram chat yet (talk links cannot reach them).",
+        "properties": {
+          "coordinator": {
+            "title": "Coordinator",
+            "type": "string"
+          },
+          "group_name": {
+            "title": "Group Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "row_id": {
+            "title": "Row Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_id",
+          "name",
+          "group_name",
+          "coordinator"
+        ],
+        "title": "UnregisteredOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -2258,8 +2287,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "additionalProperties": true,
-                    "type": "object"
+                    "$ref": "#/components/schemas/UnregisteredOut"
                   },
                   "title": "Response Unregistered Bot Invites Get",
                   "type": "array"
@@ -2315,7 +2343,7 @@
     },
     "/calls/{row_id}": {
       "post": {
-        "description": "Call a single leader (used for the live test call).",
+        "description": "Call a single leader. A signed-in coordinator may call only their station's leaders.",
         "operationId": "call_one_calls__row_id__post",
         "parameters": [
           {

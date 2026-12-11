@@ -158,3 +158,40 @@ export function useLeadersSync() {
     onSuccess: () => qc.invalidateQueries(),
   });
 }
+
+// --- Arrivals -------------------------------------------------------------------
+
+export type Campaign = Schemas["CampaignOut"];
+export type Unregistered = Schemas["UnregisteredOut"];
+
+export function useStartCalls() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/start-calls")),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["status"] }),
+  });
+}
+
+export function useCallOne() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (rowId: string) => unwrap(api.POST("/calls/{row_id}", { params: { path: { row_id: rowId } } })),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["status"] }),
+  });
+}
+
+export function useUnregistered(enabled: boolean) {
+  return useQuery({
+    queryKey: ["status", "unregistered"],
+    enabled,
+    queryFn: () => unwrap(api.GET("/bot-invites")),
+  });
+}
+
+export function useProposeInvites() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/bot-invites")),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}

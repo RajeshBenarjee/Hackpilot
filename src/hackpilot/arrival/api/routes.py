@@ -52,10 +52,12 @@ def start_calls(container: ContainerDep) -> CampaignOut:
     )
 
 
-@router.post("/calls/{row_id}", dependencies=[Authorized])
-def call_one(row_id: str, container: ContainerDep) -> CampaignOut:
-    """Call a single leader (used for the live test call)."""
+@router.post("/calls/{row_id}")
+def call_one(row_id: str, container: ContainerDep, viewer: ViewerDep) -> CampaignOut:
+    """Call a single leader. A signed-in coordinator may call only their station's leaders."""
     try:
+        if viewer is not None and container.repository.get(row_id).station != viewer.station:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Not a leader at your station")
         outcome, reason = container.campaign.try_call(row_id)
     except LeaderNotFoundError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc

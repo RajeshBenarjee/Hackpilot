@@ -229,3 +229,23 @@ def test_signed_in_decisions_are_recorded_under_the_users_email(client: TestClie
     second = client.post("/logistics/rooms/plan").json()["proposal_id"]
     r = client.post(f"/proposals/{second}/reject", json={"by": "script", "reason": "x"})
     assert r.json()["decided_by"] == "script"
+
+
+def test_coordinators_call_only_their_own_leaders(client: TestClient) -> None:
+    client.post("/registration/ingest-form")
+    everyone = client.get("/status").json()
+    login(client, "coord1@example.org")
+    station = client.get("/auth/me").json()["station"]
+    mine = next(r["row_id"] for r in everyone if r["station"] == station)
+    other = next(r["row_id"] for r in everyone if r["station"] != station)
+    origin = {"Origin": ORIGIN}
+    assert client.post(f"/calls/{mine}", headers=origin).status_code == 200
+    assert client.post(f"/calls/{other}", headers=origin).status_code == 403
+    assert client.post("/calls/NOPE", headers=origin).status_code == 404
+    assert client.post("/start-calls", headers=origin).status_code == 403
+
+
+def test_bot_invites_list_unregistered_leaders(client: TestClient) -> None:
+    client.post("/registration/ingest-form")
+    rows = client.get("/bot-invites").json()
+    assert rows and set(rows[0]) == {"row_id", "name", "group_name", "coordinator"}

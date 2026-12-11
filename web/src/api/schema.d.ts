@@ -311,7 +311,7 @@ export interface paths {
         put?: never;
         /**
          * Call One
-         * @description Call a single leader (used for the live test call).
+         * @description Call a single leader. A signed-in coordinator may call only their station's leaders.
          */
         post: operations["call_one_calls__row_id__post"];
         delete?: never;
@@ -1697,6 +1697,20 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /**
+         * UnregisteredOut
+         * @description A leader with no Telegram chat yet (talk links cannot reach them).
+         */
+        UnregisteredOut: {
+            /** Coordinator */
+            coordinator: string;
+            /** Group Name */
+            group_name: string;
+            /** Name */
+            name: string;
+            /** Row Id */
+            row_id: string;
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -2151,9 +2165,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["UnregisteredOut"][];
                 };
             };
         };

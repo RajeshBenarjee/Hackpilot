@@ -1,10 +1,9 @@
 """Organizer routes: who has not registered with the bot, and an invite Proposal."""
 
-from typing import Any
-
 from fastapi import APIRouter
 
 from hackpilot.arrival.api.dependencies import ContainerDep
+from hackpilot.arrival.api.schemas import UnregisteredOut
 from hackpilot.arrival.services.invites import INVITE_KIND
 from hackpilot.core.api_auth import OrganizerOnly
 from hackpilot.core.proposals.api import ProposalOut, ServiceDep
@@ -13,15 +12,12 @@ router = APIRouter(prefix="/bot-invites", tags=["arrival"], dependencies=[Organi
 
 
 @router.get("")
-def unregistered(container: ContainerDep) -> list[dict[str, Any]]:
+def unregistered(container: ContainerDep) -> list[UnregisteredOut]:
     """Leaders without a Telegram chat (talk links cannot reach them)."""
     return [
-        {
-            "row_id": x.row_id,
-            "name": x.name,
-            "group_name": x.group_name,
-            "coordinator": x.coordinator,
-        }
+        UnregisteredOut(
+            row_id=x.row_id, name=x.name, group_name=x.group_name, coordinator=x.coordinator
+        )
         for x in container.invites.unregistered()
     ]
 

@@ -47,6 +47,15 @@ class CampaignOut(BaseModel):
     skip_reasons: dict[str, str] = {}  # row_id -> why it was skipped
 
 
+class UnregisteredOut(BaseModel):
+    """A leader with no Telegram chat yet (talk links cannot reach them)."""
+
+    row_id: str
+    name: str
+    group_name: str
+    coordinator: str
+
+
 class WebhookOut(BaseModel):
     handled: bool
     row_id: str | None = None
