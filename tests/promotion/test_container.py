@@ -12,12 +12,13 @@ from hackpilot.promotion.adapters.publishers import (
 from hackpilot.promotion.config import PromotionSettings
 from hackpilot.promotion.container import build_publisher
 from hackpilot.promotion.domain import Channel
+from hackpilot.promotion.ports import PublisherPort
 from tests.fakes import FakeTelegramBot
 
 
-def routes(router: object) -> dict[Channel, object]:
+def routes(router: PublisherPort) -> dict[Channel, PublisherPort]:
     assert isinstance(router, ChannelRouter)
-    return router._routes  # type: ignore[attr-defined,no-any-return]
+    return router._routes
 
 
 def test_fake_mode_publishes_to_console_and_files(tmp_path: Path) -> None:
