@@ -81,6 +81,27 @@ class HackPilotClient:
         result: list[dict[str, Any]] = self._call("GET", "/audit-log")
         return result
 
+    # promotion
+    def create_plan(self, event: dict[str, Any]) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/promotion/plan", json=event)
+        return result
+
+    def promotion_posts(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._call("GET", "/promotion/posts")
+        return result
+
+    def publish_now(self, post_id: str) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", f"/promotion/posts/{post_id}/publish-now")
+        return result
+
+    def promotion_performance(self) -> list[dict[str, Any]]:
+        result: list[dict[str, Any]] = self._call("GET", "/promotion/performance")
+        return result
+
+    def strategy_review(self) -> dict[str, Any]:
+        result: dict[str, Any] = self._call("POST", "/promotion/strategy-review")
+        return result
+
     # arrival: bot registration invites (organizer key)
     def unregistered_leaders(self) -> list[dict[str, Any]]:
         result: list[dict[str, Any]] = self._call("GET", "/bot-invites")

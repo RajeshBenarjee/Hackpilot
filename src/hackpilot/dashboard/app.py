@@ -4,6 +4,7 @@ uv run python -m hackpilot                          # API (another terminal)
 uv run streamlit run src/hackpilot/dashboard/app.py
 """
 
+from datetime import date, timedelta
 from typing import Any
 
 import pandas as pd
@@ -135,6 +136,61 @@ def live_arrivals(client: HackPilotClient) -> None:
     st.dataframe(frame)
 
 
+def promotion(client: HackPilotClient) -> None:
+    with st.form("plan"):
+        st.subheader("New promotion plan")
+        today = date.today()
+        name = st.text_input("Event name", "HackPilot Hyderabad 2026")
+        left, right = st.columns(2)
+        start = left.date_input("Start", today + timedelta(days=40))
+        end = right.date_input("End", today + timedelta(days=41))
+        deadline = left.date_input("Registration deadline", today + timedelta(days=35))
+        venue = right.text_input("Venue", "T-Hub")
+        city = left.text_input("City", "Hyderabad")
+        tracks = right.text_input("Tracks (comma separated)", "AI/ML, Web3, HealthTech")
+        if st.form_submit_button("Create plan (posts become Proposals)"):
+            plan = client.create_plan(
+                {
+                    "name": name,
+                    "start_date": str(start),
+                    "end_date": str(end),
+                    "registration_deadline": str(deadline),
+                    "venue": venue,
+                    "city": city,
+                    "tracks": [t.strip() for t in tracks.split(",") if t.strip()],
+                }
+            )
+            st.success(
+                f"Plan {plan['plan_id']}: {len(plan['posts'])} posts "
+                f"(timeline from {plan['timeline_source']}). Approve them in Proposals."
+            )
+    st.subheader("Sign-ups per source vs published posts")
+    perf = pd.DataFrame(client.promotion_performance())
+    if not perf.empty:
+        st.bar_chart(perf.set_index("channel")[["signups", "posts"]])
+        st.dataframe(perf)
+    if st.button("Run strategy review (adjustments become Proposals)"):
+        review = client.strategy_review()
+        st.info(f"{len(review['adjustments'])} adjustment(s) from {review['source']}")
+    posts = client.promotion_posts()
+    st.subheader(f"Posts ({len(posts)})")
+    if not posts:
+        st.caption("No plan yet.")
+        return
+    frame = pd.DataFrame(posts)
+    st.dataframe(frame[["post_id", "phase", "channel", "publish_at", "status", "receipt"]])
+    scheduled = [p["post_id"] for p in posts if p["status"] == "SCHEDULED"]
+    if scheduled:
+        chosen = st.selectbox("Approved post to publish now", scheduled)
+        if st.button("Publish now"):
+            done = client.publish_now(chosen)
+            st.success(f"{done['status']}: {done['receipt'] or done['error']}")
+    with st.expander("Post texts"):
+        for p in posts[:40]:
+            st.markdown(f"**{p['title']}** · {p['status']}")
+            st.text(p["text"])
+
+
 def sidebar(client: HackPilotClient) -> None:
     st.sidebar.header("Data")
     if st.sidebar.button("Pull Google Form responses"):
@@ -165,7 +221,14 @@ def main() -> None:
         sidebar(client)
         summary = client.summary()
         tabs = st.tabs(
-            ["Overview", "Arrival windows", "Data quality", "Proposals", "Live arrivals"]
+            [
+                "Overview",
+                "Arrival windows",
+                "Data quality",
+                "Proposals",
+                "Live arrivals",
+                "Promotion",
+            ]
         )
         with tabs[0]:
             overview(summary)
@@ -177,6 +240,8 @@ def main() -> None:
             proposals(client)
         with tabs[4]:
             live_arrivals(client)
+        with tabs[5]:
+            promotion(client)
     except ApiError as exc:
         st.error(str(exc))
 

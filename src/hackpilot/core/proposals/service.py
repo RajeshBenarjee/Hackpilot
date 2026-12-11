@@ -50,7 +50,9 @@ class ProposalService:
         self._clock = clock
         self._new_id = new_id
         self._executors: dict[str, Executor] = {}
-        self._lock = threading.Lock()  # decide + execute happen exactly once
+        # decide + execute happen exactly once; reentrant so an executor may propose
+        # follow-up proposals (which auto-approve under AUTO_APPROVE=true)
+        self._lock = threading.RLock()
 
     @property
     def auto_approve(self) -> bool:

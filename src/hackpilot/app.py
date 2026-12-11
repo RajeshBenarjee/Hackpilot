@@ -9,6 +9,7 @@ and arrival calls whoever is in it.
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -24,21 +25,25 @@ from hackpilot.arrival.services.invites import INVITE_KIND
 from hackpilot.core.api_auth import OrganizerVerifier
 from hackpilot.core.config import Mode
 from hackpilot.core.events import EventBus, InMemoryEventBus
+from hackpilot.core.ports import Scheduler
 from hackpilot.core.proposals import ProposalService
 from hackpilot.core.proposals.api import router as proposals_router
 from hackpilot.core.proposals.sheet import SheetAuditLog, SheetProposalRepository
 from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS, OWNER_COLUMN
 from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.table import SheetTable
-from hackpilot.core.wiring import open_spreadsheet
+from hackpilot.core.wiring import build_llm, open_spreadsheet
 from hackpilot.dashboard.config import DashboardSettings
+from hackpilot.promotion.api.routes import router as promotion_router
+from hackpilot.promotion.config import PromotionSettings
+from hackpilot.promotion.container import PromotionContainer, build_promotion
 from hackpilot.registration.api.routes import analytics_router
 from hackpilot.registration.api.routes import router as registration_router
 from hackpilot.registration.config import RegistrationSettings
 from hackpilot.registration.container import RegistrationContainer, build_registration
 
 
-class AppSettings(ArrivalSettings, RegistrationSettings, DashboardSettings):
+class AppSettings(ArrivalSettings, RegistrationSettings, PromotionSettings, DashboardSettings):
     """Every feature's settings, read from one ``.env``."""
 
 
@@ -54,6 +59,7 @@ class HackPilot:
     proposals: ProposalService
     arrival: ArrivalContainer
     registration: RegistrationContainer
+    promotion: PromotionContainer
 
 
 def build_hackpilot(
@@ -61,6 +67,8 @@ def build_hackpilot(
     *,
     spreadsheet: Spreadsheet | None = None,
     events: EventBus | None = None,
+    promotion_scheduler: Scheduler | None = None,
+    promotion_export_dir: Path | None = None,
     **arrival_overrides: Any,
 ) -> HackPilot:
     """Wire every feature. ``arrival_overrides`` go to arrival's ``build_container``
@@ -85,16 +93,26 @@ def build_hackpilot(
     )
     proposals.register(INVITE_KIND, arrival.invites.execute)
     registration = build_registration(settings, spreadsheet, events=events)
-    return HackPilot(settings, spreadsheet, events, proposals, arrival, registration)
+    promotion = build_promotion(
+        settings,
+        spreadsheet,
+        proposals,
+        build_llm(settings),
+        scheduler=promotion_scheduler,
+        export_dir=promotion_export_dir,
+    )
+    return HackPilot(settings, spreadsheet, events, proposals, arrival, registration, promotion)
 
 
 def create_app(hackpilot: HackPilot) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         hackpilot.arrival.start_background()
+        hackpilot.promotion.start()
         try:
             yield
         finally:
+            hackpilot.promotion.close()
             hackpilot.arrival.close()
 
     settings = hackpilot.settings
@@ -102,6 +120,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
     app.state.container = hackpilot.arrival  # arrival routes read this name
     app.state.registration = hackpilot.registration
     app.state.proposals = hackpilot.proposals
+    app.state.promotion = hackpilot.promotion
     app.state.organizer_verifier = OrganizerVerifier(
         settings.organizer_api_key, allow_without_key=settings.mode is Mode.FAKE
     )
@@ -111,6 +130,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
         invite_router,
         registration_router,
         analytics_router,
+        promotion_router,
         proposals_router,
     ):
         app.include_router(router)

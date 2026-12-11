@@ -19,7 +19,7 @@ class RegistrationSettings(CoreSettings):
     team_size_min: int = Field(default=2, ge=1)
     team_size_max: int = Field(default=4, ge=1)
     phone_region: str = "IN"
-    # rapidfuzz ratio score (0-100) needed to standardise a college/city/station.
+    # rapidfuzz token_sort_ratio score (0-100) needed to standardise a college/city/station.
     fuzzy_match_threshold: int = Field(default=85, ge=0, le=100)
     # Date used for time-only arrival answers such as "9:30 AM".
     event_date: date | None = None

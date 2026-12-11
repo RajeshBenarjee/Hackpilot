@@ -1,6 +1,7 @@
 import types
 from collections.abc import Iterator
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -66,7 +67,7 @@ def test_client_turns_failures_into_api_errors() -> None:
 
 
 @pytest.fixture
-def fake_api(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def fake_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestClient]:
     """Point the dashboard's HTTP client at an in-process fake-mode HackPilot."""
     settings = AppSettings(
         _env_file=None,
@@ -74,7 +75,13 @@ def fake_api(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         call_channel=CallChannel.PHONE,
         event_date=date(2026, 12, 20),
     )
-    hp = build_hackpilot(settings, notifier=RecordingNotifier(), scheduler=ManualScheduler())
+    hp = build_hackpilot(
+        settings,
+        notifier=RecordingNotifier(),
+        scheduler=ManualScheduler(),
+        promotion_scheduler=ManualScheduler(),
+        promotion_export_dir=tmp_path,
+    )
     with TestClient(create_app(hp)) as api:
         fake_httpx = types.SimpleNamespace(Client=lambda **_: api, HTTPError=httpx.HTTPError)
         monkeypatch.setattr(client_module, "httpx", fake_httpx)
@@ -88,11 +95,29 @@ def test_dashboard_renders_with_data(fake_api: TestClient) -> None:
     at = AppTest.from_file(str(SCRIPT), default_timeout=30).run()
     assert not at.exception
     assert [m.value for m in at.metric][:2] == ["100", "25"]
-    assert len(at.tabs) == 5
+    assert len(at.tabs) == 6
     warnings = [w.value for w in at.warning]
     assert any("Team T007" in w and "no leader" in w for w in warnings)
     assert any("Team T013" in w and "2 leaders" in w for w in warnings)
     assert any("23 leader(s) are not registered" in w for w in warnings)  # phone channel
+
+
+def test_dashboard_promotion_tab(fake_api: TestClient) -> None:
+    at = AppTest.from_file(str(SCRIPT), default_timeout=60).run()
+    (create,) = [b for b in at.button if b.label.startswith("Create plan")]
+    create.click().run()
+    assert not at.exception
+    assert any("posts (timeline from template)" in s.value for s in at.success)
+    pending = fake_api.get("/proposals", params={"status": "PENDING"}).json()
+    first = next(p for p in pending if p["kind"] == "promotion.publish_post")
+    fake_api.post(f"/proposals/{first['id']}/approve", json={"by": "t"})
+    at.run()
+    (publish,) = [b for b in at.button if b.label == "Publish now"]
+    publish.click().run()
+    assert not at.exception and any("PUBLISHED" in s.value for s in at.success)
+    (review,) = [b for b in at.button if b.label.startswith("Run strategy review")]
+    review.click().run()
+    assert any("adjustment(s) from" in i.value for i in at.info)
 
 
 def test_dashboard_invite_button_creates_a_proposal(fake_api: TestClient) -> None:
