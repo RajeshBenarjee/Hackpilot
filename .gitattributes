@@ -4,3 +4,4 @@ data/**/*.json text eol=lf
 *.ttf binary
 web/openapi.json text eol=lf
 web/src/api/schema.d.ts text eol=lf
+*.bat text eol=crlf

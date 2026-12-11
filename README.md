@@ -691,6 +691,22 @@ Put the first URL in `PUBLIC_BASE_URL` and the second in `WEB_BASE_URL`, then ru
 the first URL to the public key's Allowed Origins. Quick-tunnel URLs change on every
 start, so redo this step each time; a named Cloudflare tunnel keeps them fixed.
 
+### One-click start
+
+- **`run-live.bat`** (real event) runs these steps in order:
+  1. Opens both tunnels and reads their new addresses.
+  2. Runs `check_live.py`. If it reports problems, it asks before going on.
+  3. Points the Vapi assistant at the new API address.
+  4. Starts the API (`MODE=live`) and the production portal.
+  5. Opens the portal in your browser.
+
+  The addresses are passed to the API for this run only, so `.env` is never edited.
+  It cannot set Vapi's Allowed Origins: add the printed API address there by hand.
+- **`run-fake.bat`** starts the API and portal on synthetic data. Nobody is contacted
+  and nothing is saved. Sign in with the demo users (password `hackpilot`).
+
+Double-click either file, or run it from cmd. To stop, close the windows it opened.
+
 ### Checklist
 
 1. `uv run python scripts/check_live.py` ends with `ready for MODE=live`.
