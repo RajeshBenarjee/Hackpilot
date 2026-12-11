@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pydantic import Field, SecretStr
+from pydantic import Field
 
 from hackpilot.core.config import CoreSettings
 from hackpilot.core.paths import PROJECT_ROOT
@@ -26,13 +26,7 @@ class PromotionSettings(CoreSettings):
 
     # Telegram channel the bot posts to (@channelname or -100... id); bot must be admin.
     promotion_telegram_channel: str = ""
-    # Email: one message per post, list members in Bcc.
-    smtp_host: str = ""
-    smtp_port: int = Field(default=587, ge=1, le=65535)
-    smtp_username: str = ""
-    smtp_password: SecretStr | None = None
-    smtp_sender: str = ""
-    smtp_starttls: bool = True
+    # Email: one message per post, list members in Bcc (SMTP_* settings are in core).
     promotion_email_recipients: list[str] = Field(default_factory=list)
 
     # Run the sign-ups-per-source strategy review every day (proposals only).

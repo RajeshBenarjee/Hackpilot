@@ -11,3 +11,24 @@ PARTICIPANTS_SHARED_COLUMNS: tuple[str, ...] = (
     PARTICIPANTS_SOURCE_COLUMN,
     PARTICIPANTS_CREATED_AT_COLUMN,
 )
+
+# Logistics, judging and post-event read these too (rooms, pickups, certificates,
+# feedback emails). Contact details stay out of logs, proposals and API responses.
+PARTICIPANTS_ID_COLUMN = "id"
+PARTICIPANTS_OPERATIONS_COLUMNS: tuple[str, ...] = (
+    PARTICIPANTS_ID_COLUMN,
+    "name",
+    "email",
+    "gender",
+    "team_id",
+    "role",
+    "college",
+    "track",
+    "needs_accommodation",
+    "arrival_station",
+    "arrival_time",
+)
+# Values as registration writes them.
+PARTICIPANT_GENDERS = ("male", "female", "other", "undisclosed")
+PARTICIPANT_LEADER_ROLE = "leader"
+PARTICIPANT_TRUE = "yes"

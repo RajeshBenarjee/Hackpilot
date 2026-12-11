@@ -191,6 +191,59 @@ def promotion(client: HackPilotClient) -> None:
             st.text(p["text"])
 
 
+def logistics(client: HackPilotClient) -> None:
+    left, right = st.columns(2)
+    if left.button("Plan rooms (CP-SAT, creates a Proposal)"):
+        p = client.plan_rooms()
+        left.info(f"{p['status']}: {p['summary']}")
+    if right.button("Plan pickups (CP-SAT, creates a Proposal)"):
+        p = client.plan_pickups()
+        right.info(f"{p['status']}: {p['summary']}")
+    rooms = client.rooms()
+    st.subheader(f"Rooms: {rooms['guests']} guests, {rooms['beds']} beds")
+    if not rooms["approved"]:
+        st.caption("No approved room plan yet.")
+    else:
+        frame = pd.DataFrame(
+            [
+                {
+                    "room": r["room_id"],
+                    "building": r["building"],
+                    "gender": r["gender"],
+                    "beds": f"{len(r['occupants'])}/{r['capacity']}",
+                    "occupants": ", ".join(o["name"] for o in r["occupants"]),
+                }
+                for r in rooms["rooms"]
+            ]
+        )
+        st.dataframe(frame)
+        for u in rooms["unassigned"]:
+            st.warning(f"{u['name']} ({u['participant_id']}): {u['reason']}")
+    pickups = client.pickups()
+    st.subheader("Station pickups")
+    if not pickups["approved"]:
+        st.caption("No approved pickup plan yet.")
+    else:
+        trips = pd.DataFrame(
+            [
+                {
+                    "pickup": t["pickup_at"][11:16],
+                    "station": t["station"],
+                    "vehicle": t["vehicle_id"],
+                    "seats": f"{t['seats_used']}/{t['capacity']}",
+                    "teams": ", ".join(x["name"] for x in t["teams"]),
+                    "coordinator": t["coordinator"],
+                }
+                for t in pickups["trips"]
+            ]
+        )
+        st.dataframe(trips)
+        for u in pickups["unserved"]:
+            st.warning(f"{u['name']} ({u['team_id']}): {u['reason']}")
+    with st.expander("Arrivals as logistics sees them (delays from arrival calls)"):
+        st.dataframe(pd.DataFrame(client.logistics_arrivals()))
+
+
 def sidebar(client: HackPilotClient) -> None:
     st.sidebar.header("Data")
     if st.sidebar.button("Pull Google Form responses"):
@@ -228,6 +281,7 @@ def main() -> None:
                 "Proposals",
                 "Live arrivals",
                 "Promotion",
+                "Logistics",
             ]
         )
         with tabs[0]:
@@ -242,6 +296,8 @@ def main() -> None:
             live_arrivals(client)
         with tabs[5]:
             promotion(client)
+        with tabs[6]:
+            logistics(client)
     except ApiError as exc:
         st.error(str(exc))
 

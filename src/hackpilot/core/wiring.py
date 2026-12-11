@@ -4,11 +4,14 @@ Each builder picks a console or in-process stand-in in fake mode and the real
 external service in live mode. Feature containers compose these.
 """
 
+from pathlib import Path
+
 import httpx
 
 from hackpilot.core.config import CoreSettings, Mode
 from hackpilot.core.console_notifier import ConsoleNotifier
 from hackpilot.core.llm import FakeLLM, LLMPort, NimLLM
+from hackpilot.core.mail import Mailer, OutboxMailer, SmtpMailer, UnconfiguredMailer
 from hackpilot.core.ports import LLMError, Notifier, NotifierError, RepositoryError
 from hackpilot.core.sheets.gspread_worksheet import GspreadWorksheet
 from hackpilot.core.sheets.spreadsheet import GspreadSpreadsheet, InMemorySpreadsheet, Spreadsheet
@@ -69,6 +72,22 @@ def build_llm(settings: CoreSettings) -> LLMPort:
         settings.llm_model,
         httpx.Client(timeout=60.0),
         base_url=settings.llm_base_url,
+    )
+
+
+def build_mailer(settings: CoreSettings, outbox_dir: Path) -> Mailer:
+    """Fake mode: .eml files in ``outbox_dir``. Live: SMTP (needs SMTP_HOST and SMTP_SENDER)."""
+    if settings.mode is Mode.FAKE:
+        return OutboxMailer(outbox_dir)
+    if not (settings.smtp_host and settings.smtp_sender):
+        return UnconfiguredMailer("SMTP_HOST / SMTP_SENDER are not set")
+    return SmtpMailer(
+        settings.smtp_host,
+        settings.smtp_port,
+        settings.smtp_sender,
+        username=settings.smtp_username,
+        password=settings.smtp_password,
+        starttls=settings.smtp_starttls,
     )
 
 

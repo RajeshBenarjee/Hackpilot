@@ -62,6 +62,14 @@ class CoreSettings(BaseSettings):
     llm_base_url: str = "https://integrate.api.nvidia.com/v1"
     llm_model: str = "nvidia/llama-3.3-nemotron-super-49b-v1"
 
+    # Outgoing email (live mode). Fake mode writes .eml files to the outbox instead.
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr | None = None
+    smtp_sender: str = ""
+    smtp_starttls: bool = True
+
 
 def load_core_settings() -> CoreSettings:
     return CoreSettings()

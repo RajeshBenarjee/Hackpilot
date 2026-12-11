@@ -81,6 +81,7 @@ def fake_api(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[TestCl
         scheduler=ManualScheduler(),
         promotion_scheduler=ManualScheduler(),
         promotion_export_dir=tmp_path,
+        artifacts_dir=tmp_path,
     )
     with TestClient(create_app(hp)) as api:
         fake_httpx = types.SimpleNamespace(Client=lambda **_: api, HTTPError=httpx.HTTPError)
@@ -95,7 +96,7 @@ def test_dashboard_renders_with_data(fake_api: TestClient) -> None:
     at = AppTest.from_file(str(SCRIPT), default_timeout=30).run()
     assert not at.exception
     assert [m.value for m in at.metric][:2] == ["100", "25"]
-    assert len(at.tabs) == 6
+    assert len(at.tabs) == 7
     warnings = [w.value for w in at.warning]
     assert any("Team T007" in w and "no leader" in w for w in warnings)
     assert any("Team T013" in w and "2 leaders" in w for w in warnings)
@@ -118,6 +119,24 @@ def test_dashboard_promotion_tab(fake_api: TestClient) -> None:
     (review,) = [b for b in at.button if b.label.startswith("Run strategy review")]
     review.click().run()
     assert any("adjustment(s) from" in i.value for i in at.info)
+
+
+def test_dashboard_logistics_tab(fake_api: TestClient) -> None:
+    fake_api.post("/registration/ingest-form")
+    at = AppTest.from_file(str(SCRIPT), default_timeout=60).run()
+    assert any("No approved room plan yet" in c.value for c in at.caption)
+    for label in ("Plan rooms", "Plan pickups"):
+        (button,) = [b for b in at.button if b.label.startswith(label)]
+        button.click().run()
+        assert not at.exception
+    assert sum("PENDING" in i.value for i in at.info) == 1
+    for p in fake_api.get("/proposals", params={"status": "PENDING"}).json():
+        fake_api.post(f"/proposals/{p['id']}/approve", json={"by": "t"})
+    at.run()
+    assert not at.exception
+    warnings = [w.value for w in at.warning]
+    assert sum("no female bed left" in w for w in warnings) == 3
+    assert len(at.dataframe) >= 2
 
 
 def test_dashboard_invite_button_creates_a_proposal(fake_api: TestClient) -> None:

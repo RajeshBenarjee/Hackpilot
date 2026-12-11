@@ -1,14 +1,13 @@
 """Composition for the registration feature (adapters chosen here only)."""
 
-import csv
 from dataclasses import dataclass
 from pathlib import Path
 
 from hackpilot.core.config import Mode
 from hackpilot.core.events import EventPublisher
 from hackpilot.core.paths import PROJECT_ROOT
+from hackpilot.core.sheets.csv_seed import seed_tab_from_csv
 from hackpilot.core.sheets.spreadsheet import Spreadsheet
-from hackpilot.core.sheets.table import SheetTable
 from hackpilot.core.sheets.worksheet import Worksheet
 from hackpilot.registration.adapters.catalog_csv import load_catalogs, station_modes
 from hackpilot.registration.adapters.sheet_stores import (
@@ -48,15 +47,7 @@ def cleaning_rules(settings: RegistrationSettings) -> CleaningRules:
 
 def seed_form_tab(worksheet: Worksheet, csv_path: Path) -> int:
     """Fake mode: fill an empty form tab from a CSV (header row kept). Returns rows added."""
-    table = SheetTable(worksheet, ())
-    if table.header() or not csv_path.exists():
-        return 0
-    with csv_path.open(encoding="utf-8", newline="") as fh:
-        reader = csv.DictReader(fh)
-        rows = [dict(r) for r in reader]
-        header = list(reader.fieldnames or [])
-    SheetTable(worksheet, header).append(rows)
-    return len(rows)
+    return seed_tab_from_csv(worksheet, csv_path)
 
 
 def build_registration(

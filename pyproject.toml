@@ -8,6 +8,7 @@ dependencies = [
     "fastapi>=0.167.0",
     "gspread>=6.2.1",
     "httpx>=0.29.0",
+    "ortools>=9.15.6755",
     "phonenumbers>=9.0.45",
     "pillow>=13.0.0",
     "pydantic>=2.7",

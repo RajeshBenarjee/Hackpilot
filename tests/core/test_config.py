@@ -21,6 +21,12 @@ CORE_FIELDS = {
     "nvidia_api_key",
     "llm_base_url",
     "llm_model",
+    "smtp_host",
+    "smtp_port",
+    "smtp_username",
+    "smtp_password",
+    "smtp_sender",
+    "smtp_starttls",
 }
 
 

@@ -25,6 +25,8 @@ from hackpilot.arrival.services.invites import INVITE_KIND
 from hackpilot.core.api_auth import OrganizerVerifier
 from hackpilot.core.config import Mode
 from hackpilot.core.events import EventBus, InMemoryEventBus
+from hackpilot.core.mail import Mailer
+from hackpilot.core.paths import ARTIFACTS_DIR
 from hackpilot.core.ports import Scheduler
 from hackpilot.core.proposals import ProposalService
 from hackpilot.core.proposals.api import router as proposals_router
@@ -32,8 +34,11 @@ from hackpilot.core.proposals.sheet import SheetAuditLog, SheetProposalRepositor
 from hackpilot.core.sheets.leaders_tab import LEADERS_COLUMNS, OWNER_COLUMN
 from hackpilot.core.sheets.spreadsheet import Spreadsheet
 from hackpilot.core.sheets.table import SheetTable
-from hackpilot.core.wiring import build_llm, open_spreadsheet
+from hackpilot.core.wiring import build_llm, build_mailer, open_spreadsheet
 from hackpilot.dashboard.config import DashboardSettings
+from hackpilot.logistics.api.routes import router as logistics_router
+from hackpilot.logistics.config import LogisticsSettings
+from hackpilot.logistics.container import LogisticsContainer, build_logistics
 from hackpilot.promotion.api.routes import router as promotion_router
 from hackpilot.promotion.config import PromotionSettings
 from hackpilot.promotion.container import PromotionContainer, build_promotion
@@ -43,7 +48,13 @@ from hackpilot.registration.config import RegistrationSettings
 from hackpilot.registration.container import RegistrationContainer, build_registration
 
 
-class AppSettings(ArrivalSettings, RegistrationSettings, PromotionSettings, DashboardSettings):
+class AppSettings(
+    ArrivalSettings,
+    RegistrationSettings,
+    PromotionSettings,
+    LogisticsSettings,
+    DashboardSettings,
+):
     """Every feature's settings, read from one ``.env``."""
 
 
@@ -60,6 +71,8 @@ class HackPilot:
     arrival: ArrivalContainer
     registration: RegistrationContainer
     promotion: PromotionContainer
+    logistics: LogisticsContainer
+    mailer: Mailer
 
 
 def build_hackpilot(
@@ -69,6 +82,8 @@ def build_hackpilot(
     events: EventBus | None = None,
     promotion_scheduler: Scheduler | None = None,
     promotion_export_dir: Path | None = None,
+    mailer: Mailer | None = None,
+    artifacts_dir: Path | None = None,
     **arrival_overrides: Any,
 ) -> HackPilot:
     """Wire every feature. ``arrival_overrides`` go to arrival's ``build_container``
@@ -101,7 +116,29 @@ def build_hackpilot(
         scheduler=promotion_scheduler,
         export_dir=promotion_export_dir,
     )
-    return HackPilot(settings, spreadsheet, events, proposals, arrival, registration, promotion)
+    # One outbox for every feature's email (fake mode: .eml files under artifacts/outbox).
+    # ``artifacts_dir`` (tests, the demo) redirects every generated file.
+    mailer = mailer or build_mailer(settings, (artifacts_dir or ARTIFACTS_DIR) / "outbox")
+    logistics = build_logistics(
+        settings,
+        spreadsheet,
+        proposals,
+        mailer=mailer,
+        notifier=arrival.notifier,
+        events=events,
+        export_dir=artifacts_dir / "logistics" if artifacts_dir else None,
+    )
+    return HackPilot(
+        settings,
+        spreadsheet,
+        events,
+        proposals,
+        arrival,
+        registration,
+        promotion,
+        logistics,
+        mailer,
+    )
 
 
 def create_app(hackpilot: HackPilot) -> FastAPI:
@@ -121,6 +158,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
     app.state.registration = hackpilot.registration
     app.state.proposals = hackpilot.proposals
     app.state.promotion = hackpilot.promotion
+    app.state.logistics = hackpilot.logistics
     app.state.organizer_verifier = OrganizerVerifier(
         settings.organizer_api_key, allow_without_key=settings.mode is Mode.FAKE
     )
@@ -131,6 +169,7 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
         registration_router,
         analytics_router,
         promotion_router,
+        logistics_router,
         proposals_router,
     ):
         app.include_router(router)
