@@ -1,0 +1,2 @@
+email,name,role,password_hash,station,judge_id
+# coordinator@example.org,Ravi Kumar,coordinator,$2b$12$paste-the-hash-from-hash_password.py,Secunderabad Junction,

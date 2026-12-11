@@ -14,6 +14,7 @@ from hackpilot.app import AppSettings
 from hackpilot.core.config import Mode
 from hackpilot.core.ports import RepositoryError
 from hackpilot.core.sheets.spreadsheet import GspreadSpreadsheet
+from hackpilot.core.sheets.table import SheetTable
 from hackpilot.registration.adapters.catalog_csv import load_catalogs
 from hackpilot.registration.adapters.sheet_stores import LinkedFormSource
 from hackpilot.registration.container import cleaning_rules
@@ -67,10 +68,80 @@ def check_settings(s: AppSettings) -> None:
         say("WARN", "SMTP_HOST / SMTP_SENDER empty: emails (judge links, certificates) fail")
     if s.event_date is None:
         say("WARN", "EVENT_DATE empty: time-only arrival answers like '9:30 AM' get no date")
+    if s.telegram_organizer_chat_id:
+        say("ok", "TELEGRAM_ORGANIZER_CHAT_ID set (escalations reach you)")
+    else:
+        say("WARN", "TELEGRAM_ORGANIZER_CHAT_ID empty: escalations and alerts reach nobody")
+    check_calls(s)
+    web = s.web_base_url.strip()
+    if web.startswith("https://"):
+        say("ok", "WEB_BASE_URL is https: judges' links open the portal")
+    else:
+        say("WARN", "WEB_BASE_URL is not a public https URL: judges on phones cannot open links")
+    for name, url in (
+        ("REGISTRATION_FORM_URL", s.registration_form_url),
+        ("FEEDBACK_FORM_URL", s.feedback_form_url),
+    ):
+        if "your-" in url or not url.startswith("https://"):
+            say("WARN", f"{name} is still the placeholder: posts/emails would link nowhere")
+    if s.auto_approve:
+        say("FAIL", "AUTO_APPROVE=true: messages and plans would go out without your approval")
+    if s.event_catalog_dir:
+        say("info", f"EVENT_CATALOG_DIR adds your colleges/cities from {s.event_catalog_dir}")
     if s.form_sync_seconds:
         say("ok", f"FORM_SYNC_SECONDS={s.form_sync_seconds:g}: new answers are pulled on a timer")
     else:
         say("info", "FORM_SYNC_SECONDS=0: pull answers with the Registrations page button")
+
+
+def check_calls(s: AppSettings) -> None:
+    """Talk links (CALL_CHANNEL=telegram_link) need the tunnel and the Vapi web keys."""
+    base = s.public_base_url.strip()
+    if not base.startswith("https://") or "example." in base:
+        say("FAIL", "PUBLIC_BASE_URL must be your tunnel's https URL (talk links, webhooks)")
+    else:
+        say("ok", "PUBLIC_BASE_URL is https")
+    needed = {
+        "VAPI_ASSISTANT_ID": s.vapi_assistant_id,
+        "VAPI_PUBLIC_KEY": s.vapi_public_key,
+    }
+    if s.call_channel.value == "phone":
+        needed = {
+            "VAPI_ASSISTANT_ID": s.vapi_assistant_id,
+            "VAPI_PHONE_NUMBER_ID": s.vapi_phone_number_id,
+        }
+    missing = [name for name, value in needed.items() if not value]
+    if missing:
+        say("FAIL", f"{', '.join(missing)} empty: leaders cannot be called")
+    else:
+        say("ok", f"call settings set (CALL_CHANNEL={s.call_channel.value})")
+    if s.call_channel.value != "phone" and not s.telegram_bot_username:
+        say("WARN", "TELEGRAM_BOT_USERNAME empty: invites cannot link leaders to the bot")
+    if not s.vapi_api_key:
+        say("WARN", "VAPI_API_KEY empty: configure_vapi_assistant.py cannot update the webhook URL")
+    if not s.vapi_webhook_secret:
+        say("WARN", "VAPI_WEBHOOK_SECRET empty: anyone who finds the webhook URL can post results")
+
+
+EVENT_TABS = (
+    ("rooms_tab", "rooms", "room plan"),
+    ("vehicles_tab", "vehicles", "pickup plan"),
+    ("coordinators_tab", "coordinators", "pickup messages"),
+    ("judges_tab", "judges", "judging panels"),
+    ("users_tab", "users", "coordinator and judge sign-in"),
+)
+
+
+def check_event_tabs(s: AppSettings, sheet: GspreadSpreadsheet) -> None:
+    print("== Event data tabs")
+    titles = set(sheet.titles())
+    for attr, kind, purpose in EVENT_TABS:
+        tab = getattr(s, attr)
+        rows = len(SheetTable(sheet.worksheet(tab), ()).records()) if tab in titles else 0
+        if rows:
+            say("ok", f"{tab}: {rows} rows")
+        else:
+            say("WARN", f"{tab}: empty, needed for the {purpose} (scripts/load_tab.py {kind})")
 
 
 def check_sheet(s: AppSettings) -> GspreadSpreadsheet | None:
@@ -139,7 +210,7 @@ def check_form(s: AppSettings, sheet: GspreadSpreadsheet) -> None:
     if not rows:
         say("WARN", "No answers yet: submit one test answer, then run this again")
         return
-    result = clean(rows, load_catalogs(s.catalog_dir), cleaning_rules(s))
+    result = clean(rows, load_catalogs(s.catalog_dir, s.event_catalog_dir), cleaning_rules(s))
     report = result.report
     say(
         "ok",
@@ -161,6 +232,7 @@ def main() -> int:
     sheet = check_sheet(settings)
     if sheet is not None:
         check_form(settings, sheet)
+        check_event_tabs(settings, sheet)
     print("== Result")
     print("ready for MODE=live" if problems == 0 else f"{problems} problem(s) to fix first")
     return 0 if problems == 0 else 1

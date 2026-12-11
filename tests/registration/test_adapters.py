@@ -245,6 +245,45 @@ def test_catalog_loader(tmp_path: Path) -> None:
     assert station_modes(catalogs) == {"Secunderabad Junction": "train"}
 
 
+def test_event_catalog_adds_entries_and_aliases_and_skips_examples(tmp_path: Path) -> None:
+    base, event = tmp_path / "base", tmp_path / "event"
+    base.mkdir()
+    event.mkdir()
+    (base / "colleges.csv").write_text("name,aliases\nOsmania University,OU\n", encoding="utf-8")
+    (base / "abbreviations.csv").write_text("abbreviation,expansion\nuniv,university\n", "utf-8")
+    (event / "colleges.csv").write_text(
+        "name,aliases\n# Example: Some College,SC\nosmania university,Osmania Univ|OU\n"
+        "CVR College of Engineering,CVR\n",
+        encoding="utf-8",
+    )
+    (event / "abbreviations.csv").write_text(
+        "abbreviation,expansion\n# engg,example\nengg,engineering\n", encoding="utf-8"
+    )
+    catalogs = load_catalogs(base, event)
+    assert [(c.name, c.aliases) for c in catalogs.colleges] == [
+        ("Osmania University", ("OU", "Osmania Univ")),
+        ("CVR College of Engineering", ("CVR",)),
+    ]
+    assert catalogs.abbreviations == {"univ": "university", "engg": "engineering"}
+    assert load_catalogs(base, tmp_path / "missing").colleges == load_catalogs(base).colleges
+
+
+def test_shipped_event_catalog_templates_hold_only_examples() -> None:
+    from hackpilot.core.catalog import CATALOG_DIR
+
+    catalogs = load_catalogs(CATALOG_DIR, CATALOG_DIR / "event")
+    assert catalogs.colleges == load_catalogs(CATALOG_DIR).colleges
+    assert catalogs.cities == load_catalogs(CATALOG_DIR).cities
+
+
+def test_event_catalog_dir_is_relative_to_the_project() -> None:
+    from hackpilot.core.config import CoreSettings
+    from hackpilot.core.paths import PROJECT_ROOT
+
+    settings = CoreSettings(_env_file=None, event_catalog_dir="data/catalogs/event")  # type: ignore[call-arg, arg-type]
+    assert settings.event_catalog_dir == PROJECT_ROOT / "data" / "catalogs" / "event"
+
+
 def test_project_catalogs_load() -> None:
     from hackpilot.core.paths import PROJECT_ROOT
 

@@ -25,9 +25,15 @@ FILES = {
 }
 
 
-def load_catalogs(directory: Path) -> Catalogs:
-    entries = {field: load_entries(directory / file) for field, file in FILES.items()}
-    return Catalogs(**entries, abbreviations=load_abbreviations(directory / "abbreviations.csv"))
+def load_catalogs(directory: Path, event_dir: Path | None = None) -> Catalogs:
+    """The built-in lists in ``directory``, plus an event's additions in ``event_dir``."""
+
+    def extra(file: str) -> Path | None:
+        return event_dir / file if event_dir else None
+
+    entries = {field: load_entries(directory / file, extra(file)) for field, file in FILES.items()}
+    abbreviations = load_abbreviations(directory / "abbreviations.csv", extra("abbreviations.csv"))
+    return Catalogs(**entries, abbreviations=abbreviations)
 
 
 def station_modes(catalogs: Catalogs) -> dict[str, str]:

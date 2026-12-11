@@ -6,6 +6,7 @@ from hackpilot.core.config import CoreSettings, Mode, load_core_settings
 CORE_FIELDS = {
     "mode",
     "log_level",
+    "event_catalog_dir",
     "public_base_url",
     "google_sheet_id",
     "google_creds_path",

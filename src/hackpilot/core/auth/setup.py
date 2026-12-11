@@ -3,6 +3,7 @@
 import secrets
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from hackpilot.core.auth.passwords import hash_password
 from hackpilot.core.auth.sessions import SessionCodec
@@ -22,6 +23,18 @@ from hackpilot.core.sheets.worksheet import Worksheet
 # Fake mode only: every demo user (data/synthetic/users.csv) signs in with this.
 DEMO_PASSWORD = "hackpilot"
 DEMO_ROUNDS = 4  # fast hashing for the demo and tests
+
+
+def allowed_origins(settings: CoreSettings) -> tuple[str, ...]:
+    """CORS_ORIGINS plus the portal's public origin (WEB_BASE_URL). Behind a tunnel the
+    API sees plain http, so the portal's https origin must be listed to sign in."""
+    origins = list(settings.cors_origins)
+    parts = urlsplit(settings.web_base_url.strip())
+    if parts.scheme and parts.netloc:
+        origin = f"{parts.scheme}://{parts.netloc}"
+        if origin not in origins:
+            origins.append(origin)
+    return tuple(origins)
 
 
 def build_web_auth(settings: CoreSettings, users_tab: Worksheet, demo_users_csv: Path) -> WebAuth:
@@ -51,6 +64,6 @@ def build_web_auth(settings: CoreSettings, users_tab: Worksheet, demo_users_csv:
     return WebAuth(
         directory,
         codec,
-        allowed_origins=tuple(settings.cors_origins),
+        allowed_origins=allowed_origins(settings),
         secure_cookie=(not fake) if secure is None else secure,
     )

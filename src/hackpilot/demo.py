@@ -39,6 +39,7 @@ from hackpilot.core.console_notifier import ConsoleNotifier
 from hackpilot.core.mail import OutboxMailer
 from hackpilot.core.manual_scheduler import ManualScheduler
 from hackpilot.core.paths import ARTIFACTS_DIR, SYNTHETIC_DIR
+from hackpilot.core.safety import refuse_in_live
 from hackpilot.core.sheets.spreadsheet import InMemorySpreadsheet
 from hackpilot.core.telegram.console_bot import ConsoleTelegramBot
 
@@ -292,6 +293,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--out", type=Path, default=DEMO_DIR, help="output folder (wiped first)")
     args = parser.parse_args(argv)
+    refuse_in_live("python -m hackpilot.demo")
     run(args.out)
     print(f"Done. Open {args.out / 'README.md'}")
     return 0

@@ -21,6 +21,7 @@ from datetime import date
 from pathlib import Path
 
 from hackpilot.core.paths import ARTIFACTS_DIR, DATA_DIR, SYNTHETIC_DIR
+from hackpilot.core.safety import refuse_in_live
 from hackpilot.registration.adapters.catalog_csv import load_catalogs, station_modes
 from hackpilot.registration.config import RegistrationSettings
 from hackpilot.registration.container import cleaning_rules
@@ -115,6 +116,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m hackpilot.seed", description=__doc__)
     parser.add_argument("--reset", action="store_true", help="also delete artifacts/")
     args = parser.parse_args(argv)
+    refuse_in_live("python -m hackpilot.seed")
     if args.reset and reset():
         print(f"Deleted {ARTIFACTS_DIR}")
     counts = seed()

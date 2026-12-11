@@ -39,6 +39,10 @@ class JudgingContainer:
     simulation: SimulationService | None  # fake mode only
 
 
+def _event_file(settings: JudgingSettings, name: str) -> Path | None:
+    return settings.event_catalog_dir / name if settings.event_catalog_dir else None
+
+
 def build_judging(
     settings: JudgingSettings,
     spreadsheet: Spreadsheet,
@@ -87,9 +91,14 @@ def build_judging(
         time_limit_seconds=settings.judging_time_limit_seconds,
         colleges=CollegeNames(
             CanonicalMatcher(
-                load_entries(settings.catalog_dir / "colleges.csv"),
+                load_entries(
+                    settings.catalog_dir / "colleges.csv", _event_file(settings, "colleges.csv")
+                ),
                 settings.fuzzy_match_threshold,
-                abbreviations=load_abbreviations(settings.catalog_dir / "abbreviations.csv"),
+                abbreviations=load_abbreviations(
+                    settings.catalog_dir / "abbreviations.csv",
+                    _event_file(settings, "abbreviations.csv"),
+                ),
             )
         ),
     )

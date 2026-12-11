@@ -15,6 +15,8 @@ from pathlib import Path
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from hackpilot.core.paths import PROJECT_ROOT
+
 
 class Mode(StrEnum):
     FAKE = "fake"
@@ -29,6 +31,10 @@ class CoreSettings(BaseSettings):
     mode: Mode = Mode.FAKE
     log_level: str = "INFO"
 
+    # An event's own catalog additions (colleges.csv, cities.csv, ... in the same format as
+    # data/catalogs), merged over the built-in lists. Relative paths start at the project.
+    event_catalog_dir: Path | None = None
+
     # Public https URL of this server (tunnel), used for links and webhooks.
     public_base_url: str = ""
 
@@ -41,6 +47,11 @@ class CoreSettings(BaseSettings):
     # Bot @username without the @, for registration invites (https://t.me/<username>).
     telegram_bot_username: str = ""
     telegram_coordinator_chat_ids: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("event_catalog_dir")
+    @classmethod
+    def _from_project_root(cls, value: Path | None) -> Path | None:
+        return value if value is None or value.is_absolute() else PROJECT_ROOT / value
 
     @field_validator("telegram_coordinator_chat_ids", mode="before")
     @classmethod

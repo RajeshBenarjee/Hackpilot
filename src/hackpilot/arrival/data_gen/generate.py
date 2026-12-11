@@ -14,6 +14,7 @@ from pathlib import Path
 from hackpilot.arrival.data_gen import verify
 from hackpilot.arrival.data_gen.export import build_sheet_rows, write_sheet_csv
 from hackpilot.core.paths import PROJECT_ROOT
+from hackpilot.core.safety import refuse_in_live
 
 CONFIG_PATH = Path(__file__).resolve().parent / "team_leaders.py"
 ARTIFACT_DIR = PROJECT_ROOT / "artifacts" / "create"
@@ -32,6 +33,7 @@ def _data_designer_cli() -> str:
 
 
 def main() -> int:
+    refuse_in_live("python -m hackpilot.arrival.data_gen.generate")
     import pandas as pd  # datagen-only dependency
 
     _, seed_rows = verify.read_csv(verify.DEFAULT_SEED)

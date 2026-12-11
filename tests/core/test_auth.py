@@ -150,3 +150,13 @@ def test_live_mode_without_a_secret_disables_sign_in(tmp_path: Path) -> None:
         tmp_path / "x.csv",
     )
     assert auth.codec is None and auth.secure_cookie is False
+
+
+def test_the_portal_origin_from_web_base_url_is_allowed() -> None:
+    from hackpilot.core.auth.setup import allowed_origins
+
+    settings = CoreSettings(_env_file=None, web_base_url="https://portal.example.org/")  # type: ignore[call-arg]
+    assert allowed_origins(settings) == ("http://localhost:5173", "https://portal.example.org")
+    same = CoreSettings(_env_file=None, web_base_url="http://localhost:5173")  # type: ignore[call-arg]
+    assert allowed_origins(same) == ("http://localhost:5173",)
+    assert allowed_origins(CoreSettings(_env_file=None)) == ("http://localhost:5173",)  # type: ignore[call-arg]

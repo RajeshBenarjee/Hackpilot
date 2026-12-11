@@ -643,6 +643,82 @@ starts the Telegram bot; no leader is called until you start calls.
 - Edited Form answers come in as a new row; the same person (by email or phone)
   keeps their id, and the most complete, then latest, answer wins.
 
+## Go-live: event data, tunnels and a safe first test
+
+### Your event's data
+
+| What | Template (committed) | Your filled copy (git-ignored) | Loaded into |
+|---|---|---|---|
+| Colleges, cities | `data/catalogs/event/colleges.csv`, `cities.csv` | edit in place, then `EVENT_CATALOG_DIR=data/catalogs/event` in `.env` | read at startup |
+| Rooms | `data/templates/rooms.csv` | `data/event/rooms.csv` | `Rooms` tab |
+| Vehicles | `data/templates/vehicles.csv` | `data/event/vehicles.csv` | `Vehicles` tab |
+| Coordinators | `data/templates/coordinators.csv` | `data/event/coordinators.csv` | `Coordinators` tab |
+| Judges | `data/templates/judges.csv` | `data/event/judges.csv` | `Judges` tab |
+| Portal users | `data/templates/users.csv` | `data/event/users.csv` | `Users` tab |
+
+Rows starting with `#` are examples and are ignored. Values:
+- **Rooms:** `gender` is `male`, `female` or `any`.
+- **Coordinators and users:** `station` must be a name from `data/catalogs/stations.csv`.
+- **Coordinators:** `chat_id` is the number Telegram's @userinfobot shows that person.
+- **Judges:** `expertise_tracks` are separated by `;`, and `max_teams` is a number.
+- **Users:** each `password_hash` comes from `uv run python scripts/hash_password.py`.
+  A judge's `judge_id` matches the Judges tab.
+
+```bat
+mkdir data\event
+copy data\templates\rooms.csv data\event\rooms.csv
+rem ... fill it in (Excel: save as CSV UTF-8), then:
+uv run python scripts/load_tab.py rooms --check
+uv run python scripts/load_tab.py rooms
+```
+
+Do the same for `vehicles`, `coordinators`, `judges` and `users`. `--check` writes
+nothing. Loading refuses a tab that already has rows unless you add `--replace`. Problems
+are reported as row and column, never with the row's contents.
+
+### Public URLs (two tunnels)
+
+Talk links and Vapi webhooks go to the API. Judges open the portal from their phones.
+Each needs its own https URL:
+
+```bat
+tools\cloudflared.exe tunnel --url http://localhost:8000
+tools\cloudflared.exe tunnel --url http://localhost:5173
+```
+
+Put the first URL in `PUBLIC_BASE_URL` and the second in `WEB_BASE_URL`, then run
+`uv run python scripts/configure_vapi_assistant.py --apply`. In the Vapi dashboard, add
+the first URL to the public key's Allowed Origins. Quick-tunnel URLs change on every
+start, so redo this step each time; a named Cloudflare tunnel keeps them fixed.
+
+### Checklist
+
+1. `uv run python scripts/check_live.py` ends with `ready for MODE=live`.
+2. Window 1, the API: `set MODE=live` then `uv run python -m hackpilot`.
+3. Window 2, the portal: `cd web` then `npm run serve` (the production build on port
+   5173; `npm run dev` also works).
+4. Windows 3 and 4: the two tunnels above.
+5. Open the `WEB_BASE_URL` address and sign in with `ADMIN_EMAIL`.
+6. **Safe first test (you are the only team):**
+   1. In the Form, answer as a Team Leader. Use your own phone and email, `Need
+      accommodation? = Yes`, a station from the list and an arrival time.
+   2. Registrations > **Pull new sign-ups**. You show as 1 participant and 1 team
+      ("team too small" is expected).
+   3. In Telegram, open your bot, send `/start` and share your phone number.
+   4. Arrivals > **Start calls**. You get a **Tap to talk** message; tap it and talk.
+      Your row turns confirmed (or delayed).
+   5. Logistics > **Plan rooms**, then approve it in Approvals. You get one room email.
+7. **Clean up after the test** (stop the API first; keep row 1, the header, in every tab):
+   - Form > Responses: delete your answer.
+   - Sheet: delete your data rows in these tabs:
+     - `Form Responses 1`, `RawRegistrations`, `Participants`, `Teams`
+     - `Leaders`: only your row, the one marked `managed_by = registration`
+     - `RoomAssignments`, `LogisticsPlans`, `Proposals`, `AuditLog`
+   - Start the API again. Talk links live in memory, so old ones stop working.
+
+`python -m hackpilot.seed`, `python -m hackpilot.demo` and the data generators refuse to
+run while `MODE=live`. Run them from a new window after `set MODE=fake`.
+
 ## Development
 
 Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/).

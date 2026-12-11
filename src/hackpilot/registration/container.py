@@ -81,7 +81,7 @@ def build_registration(
         form = SheetFormSource(form_tab)
     else:  # never create the tab: the linked Form must own the name
         form = LinkedFormSource(spreadsheet, settings.form_responses_tab)
-    catalogs = catalogs or load_catalogs(settings.catalog_dir)
+    catalogs = catalogs or load_catalogs(settings.catalog_dir, settings.event_catalog_dir)
     store = SheetParticipantStore(
         spreadsheet.worksheet(settings.participants_tab),
         spreadsheet.worksheet(settings.teams_tab),
