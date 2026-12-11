@@ -38,7 +38,7 @@ export async function dispatch(input: RequestInfo | URL, init?: RequestInit): Pr
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api/, "");
   const text = request.method === "GET" ? "" : await request.text();
-  const call: Call = { method: request.method, path, query: url.searchParams, body: text ? JSON.parse(text) : undefined };
+  const call: Call = { method: request.method, path, query: url.searchParams, body: parse(text, request.headers.get("content-type")) };
   calls.push(call);
   const handler = routes.get(`${request.method} ${path}`);
   if (!handler) return json(404, { detail: `No mock for ${request.method} ${path}` });
@@ -48,4 +48,9 @@ export async function dispatch(input: RequestInfo | URL, init?: RequestInit): Pr
 
 function json(code: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status: code, headers: { "content-type": "application/json" } });
+}
+
+function parse(text: string, type: string | null): unknown {
+  if (!text) return undefined;
+  return type?.includes("json") ? JSON.parse(text) : text;
 }

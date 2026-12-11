@@ -11,6 +11,7 @@ import { ApprovalsPage } from "@/pages/approvals";
 import { AuditPage, SettingsPage } from "@/pages/audit";
 import { LoginPage } from "@/pages/login";
 import { OverviewPage } from "@/pages/overview";
+import { RegistrationsPage } from "@/pages/registrations";
 
 export function makeQueryClient(): QueryClient {
   return new QueryClient({
@@ -67,6 +68,7 @@ export const routes = [
     children: [
       { index: true, element: <Only roles={admin}><OverviewPage /></Only> },
       { path: "approvals", element: <Only roles={admin}><ApprovalsPage /></Only> },
+      { path: "registrations", element: <Only roles={admin}><RegistrationsPage /></Only> },
       { path: "audit", element: <Only roles={admin}><AuditPage /></Only> },
       { path: "settings", element: <Only roles={admin}><SettingsPage /></Only> },
       { path: "*", element: <NotFound /> },

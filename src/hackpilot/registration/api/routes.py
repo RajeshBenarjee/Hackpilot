@@ -95,7 +95,15 @@ def ingest_form(reg: RegistrationDep) -> dict[str, Any]:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
 
 
-@router.post("/upload", response_model=IngestOut)
+CSV_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {"text/csv": {"schema": {"type": "string"}}},
+    }
+}
+
+
+@router.post("/upload", response_model=IngestOut, openapi_extra=CSV_BODY)
 async def upload(request: Request, reg: RegistrationDep) -> dict[str, Any]:
     """Body: the CSV file itself (``Content-Type: text/csv``)."""
     body = await request.body()

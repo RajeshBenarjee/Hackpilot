@@ -37,7 +37,7 @@ export function proposal(over: Partial<Schemas["ProposalOut"]> = {}): Schemas["P
   };
 }
 
-const quality: Schemas["DataQualityOut"] = {
+export const quality: Schemas["DataQualityOut"] = {
   raw_rows: 111,
   participants: 100,
   teams: 25,
@@ -111,5 +111,46 @@ export function adminApi(): Record<string, unknown> {
     "GET /status": [leader(), leader({ row_id: "L2", name: "Ravi K", status: "DELAYED", reached: true })],
     "GET /proposals": [proposal()],
     "GET /audit-log": audit,
+  };
+}
+
+export function participant(over: Partial<Schemas["ParticipantOut"]> = {}): Schemas["ParticipantOut"] {
+  return {
+    id: "P1",
+    name: "Asha Rao",
+    email: "a***@example.com",
+    phone: "+91******1028",
+    college: "IIT Hyderabad",
+    city: "Hyderabad",
+    state: "Telangana",
+    gender: "female",
+    team_id: "T1",
+    role: "leader",
+    skills: ["python"],
+    track: "AI/ML",
+    needs_accommodation: true,
+    arrival_station: "Secunderabad Junction",
+    arrival_time: "2026-12-20T09:00:00+05:30",
+    source: "instagram",
+    created_at: "2026-12-01T10:00:00+05:30",
+    issues: [],
+    ...over,
+  };
+}
+
+export const teams: Schemas["TeamOut"][] = [
+  { team_id: "T1", name: "Byte Ninjas", leader_participant_id: "P1", track: "AI/ML", college: "IIT Hyderabad", size: 4, issues: [] },
+  { team_id: "T2", name: "Null Crew", leader_participant_id: "", track: "Web3", college: "PES University", size: 2, issues: ["TEAM_TOO_SMALL"] },
+];
+
+export function registrationApi(): Record<string, unknown> {
+  return {
+    ...adminApi(),
+    "GET /registration/participants": [
+      participant(),
+      participant({ id: "P2", name: "Ravi Kumar", team_id: "T2", role: "member", track: "Web3", needs_accommodation: false, issues: ["INVALID_PHONE"] }),
+    ],
+    "GET /registration/teams": teams,
+    "GET /analytics/data-quality": quality,
   };
 }

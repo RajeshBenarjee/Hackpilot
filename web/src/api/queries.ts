@@ -95,3 +95,66 @@ export function useDecide() {
     onSettled: () => qc.invalidateQueries(),
   });
 }
+
+// --- Registrations --------------------------------------------------------------
+
+export type Participant = Schemas["ParticipantOut"];
+export type Team = Schemas["TeamOut"];
+export type Quality = Schemas["DataQualityOut"];
+export type IngestResult = Schemas["IngestOut"];
+
+export function useParticipants() {
+  return useQuery({
+    queryKey: ["registration", "participants"],
+    queryFn: () => unwrap(api.GET("/registration/participants")),
+  });
+}
+
+export function useTeams() {
+  return useQuery({
+    queryKey: ["registration", "teams"],
+    queryFn: () => unwrap(api.GET("/registration/teams")),
+  });
+}
+
+export function useDataQuality() {
+  return useQuery({
+    queryKey: ["registration", "quality"],
+    queryFn: () => unwrap(api.GET("/analytics/data-quality")),
+  });
+}
+
+/** Pull new rows from the sign-up form, or clean an uploaded CSV. */
+export function useIngest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (csv?: string) =>
+      unwrap(
+        csv === undefined
+          ? api.POST("/registration/ingest-form")
+          : api.POST("/registration/upload", {
+              body: csv,
+              headers: { "Content-Type": "text/csv" },
+              bodySerializer: (b: string) => b,
+            }),
+      ),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useLeadersPreview(enabled: boolean) {
+  return useQuery({
+    queryKey: ["registration", "leaders-preview"],
+    enabled,
+    queryFn: () => unwrap(api.GET("/registration/leaders/preview")),
+    staleTime: 0,
+  });
+}
+
+export function useLeadersSync() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => unwrap(api.POST("/registration/leaders/sync")),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}

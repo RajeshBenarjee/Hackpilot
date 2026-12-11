@@ -3693,6 +3693,16 @@
       "post": {
         "description": "Body: the CSV file itself (``Content-Type: text/csv``).",
         "operationId": "upload_registration_upload_post",
+        "requestBody": {
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
