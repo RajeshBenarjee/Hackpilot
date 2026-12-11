@@ -1,0 +1,20 @@
+email,name,role,station,judge_id
+admin@example.org,Event Admin,admin,,
+coord1@example.org,Arjun Nair (coord),coordinator,Hyderabad Deccan (Nampally),
+coord2@example.org,Sneha Menon (coord),coordinator,"Jubilee Bus Station, Secunderabad",
+coord3@example.org,Rohan Menon (coord),coordinator,Kacheguda,
+coord4@example.org,Isha Gupta (coord),coordinator,Lingampalli,
+coord5@example.org,Ananya Das (coord),coordinator,MGBS Hyderabad,
+coord6@example.org,Isha Reddy (coord),coordinator,Secunderabad Junction,
+judge01@example.org,Dr. Lakshmi Bose,judge,,J01
+judge02@example.org,Dr. Pooja Menon,judge,,J02
+judge03@example.org,Dr. Karthik Reddy,judge,,J03
+judge04@example.org,Dr. Arjun Kulkarni,judge,,J04
+judge05@example.org,Dr. Vikram Nair,judge,,J05
+judge06@example.org,Dr. Isha Gupta,judge,,J06
+judge07@example.org,Dr. Ananya Nair,judge,,J07
+judge08@example.org,Dr. Vikram Rao,judge,,J08
+judge09@example.org,Dr. Lakshmi Das,judge,,J09
+judge10@example.org,Dr. Pooja Gupta,judge,,J10
+judge11@example.org,Dr. Ananya Menon,judge,,J11
+judge12@example.org,Dr. Meera Reddy,judge,,J12

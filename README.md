@@ -94,6 +94,50 @@ uv run python -m hackpilot.demo
 
 In fake mode the server keeps nothing between restarts. Restart it to start over.
 
+### Web portal (React)
+
+The organizer portal in `web\` replaces the Streamlit dashboard for day-to-day use; the
+dashboard stays as a fallback. It needs Node.js 20 or later.
+
+1. Start the API as in step 1 above (`set MODE=fake`, then `uv run python -m hackpilot`).
+2. In a second window, install once and start the portal, then open http://localhost:5173:
+
+   ```bat
+   cd web
+   npm install
+   npm run dev
+   ```
+
+   The portal calls the API through `/api`, which the dev server forwards to
+   http://127.0.0.1:8000. If the API runs elsewhere, run `set HACKPILOT_API=http://127.0.0.1:8010`
+   before `npm run dev`.
+
+Demo sign-ins (fake mode only; the password is `hackpilot` for all of them):
+
+| Who | Email | Sees |
+|---|---|---|
+| Organizer | `admin@example.org` | everything |
+| Station coordinator | `coord1@example.org` … `coord6@example.org` | arrivals and logistics for their station |
+| Judge | `judge01@example.org` … `judge12@example.org` | their teams and the scoring form |
+
+Live mode: set `SESSION_SECRET` (32+ characters), `ADMIN_EMAIL` and `ADMIN_PASSWORD_HASH`
+(make one with `uv run python scripts\hash_password.py`), and list other users in the
+Sheet's `Users` tab (`email, name, role, password_hash, station, judge_id`). Scripts can
+still use `X-Organizer-Key`.
+
+Useful commands, all from `web\`:
+
+```bat
+npm test
+npm run typecheck
+npm run build
+npm run gen:api
+```
+
+`npm run gen:api` regenerates the typed API client. Export the schema first with
+`uv run python scripts\export_openapi.py` from the project folder. A test fails if
+`web\openapi.json` falls behind the API.
+
 ### API by module
 
 Arrival endpoints take the Vapi secret, and `/talk/...` and `/judging/score/...` take

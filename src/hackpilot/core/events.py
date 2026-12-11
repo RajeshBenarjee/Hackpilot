@@ -105,3 +105,21 @@ class LeadersSynced(DomainEvent):
 
     inserted: int
     updated: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProposalCreated(DomainEvent):
+    """A proposal now waits for approval (or was auto-approved right after)."""
+
+    proposal_id: str
+    kind: str
+    title: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProposalDecided(DomainEvent):
+    """A proposal was executed, failed or rejected."""
+
+    proposal_id: str
+    kind: str
+    status: str

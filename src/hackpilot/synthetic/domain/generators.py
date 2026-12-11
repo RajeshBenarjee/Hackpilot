@@ -276,6 +276,29 @@ def coordinators(stations: Sequence[str]) -> list[dict[str, str]]:
     ]
 
 
+def users(
+    coordinator_rows: Sequence[dict[str, str]], judge_rows: Sequence[dict[str, str]]
+) -> list[dict[str, str]]:
+    """Web-portal sign-ins for the demo: one admin, a coordinator per station and every
+    judge. No password hashes here: fake mode gives everyone the demo password."""
+    rows = [{"email": "admin@example.org", "name": "Event Admin", "role": "admin"}]
+    rows += [
+        {
+            "email": f"coord{i + 1}@example.org",
+            "name": c["name"],
+            "role": "coordinator",
+            "station": c["station"],
+        }
+        for i, c in enumerate(coordinator_rows)
+    ]
+    rows += [
+        {"email": j["email"], "name": j["name"], "role": "judge", "judge_id": j["judge_id"]}
+        for j in judge_rows
+    ]
+    columns = ("email", "name", "role", "station", "judge_id")
+    return [{c: r.get(c, "") for c in columns} for r in rows]
+
+
 def vehicles() -> list[dict[str, str]]:
     """The pickup fleet: mixed sizes, so packing matters."""
     fleet = [

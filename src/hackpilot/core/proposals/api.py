@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from hackpilot.core.api_auth import OrganizerOnly
+from hackpilot.core.auth.web import session_principal
 from hackpilot.core.proposals.model import (
     AuditEntry,
     Proposal,
@@ -57,6 +58,18 @@ class ProposalOut(BaseModel):
         )
 
 
+class ProposalRefOut(BaseModel):
+    """What a "plan/propose" endpoint returns: the proposal it created."""
+
+    proposal_id: str
+    kind: str
+    title: str
+    summary: str
+    status: ProposalStatus
+    result: str
+    error: str
+
+
 class AuditOut(BaseModel):
     at: datetime
     proposal_id: str
@@ -84,6 +97,12 @@ class DecisionIn(BaseModel):
     reason: str = Field(default="", max_length=500)
 
 
+def _actor(request: Request, body: DecisionIn) -> str:
+    """Who decided: the signed-in user's email, or the name a script sent with the key."""
+    principal = session_principal(request)
+    return principal.email if principal else body.by
+
+
 def _decide(action: Any, proposal_id: str, *args: str) -> ProposalOut:
     try:
         return ProposalOut.of(action(proposal_id, *args))
@@ -104,13 +123,17 @@ def get_proposal(proposal_id: str, service: ServiceDep) -> ProposalOut:
 
 
 @router.post("/proposals/{proposal_id}/approve")
-def approve(proposal_id: str, body: DecisionIn, service: ServiceDep) -> ProposalOut:
-    return _decide(service.approve, proposal_id, body.by)
+def approve(
+    proposal_id: str, body: DecisionIn, service: ServiceDep, request: Request
+) -> ProposalOut:
+    return _decide(service.approve, proposal_id, _actor(request, body))
 
 
 @router.post("/proposals/{proposal_id}/reject")
-def reject(proposal_id: str, body: DecisionIn, service: ServiceDep) -> ProposalOut:
-    return _decide(service.reject, proposal_id, body.by, body.reason)
+def reject(
+    proposal_id: str, body: DecisionIn, service: ServiceDep, request: Request
+) -> ProposalOut:
+    return _decide(service.reject, proposal_id, _actor(request, body), body.reason)
 
 
 @router.get("/audit-log")

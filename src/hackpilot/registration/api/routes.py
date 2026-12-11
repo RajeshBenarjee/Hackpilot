@@ -6,6 +6,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from hackpilot.core.api_auth import OrganizerOnly
 from hackpilot.core.privacy import mask_email, mask_phone
+from hackpilot.registration.api.schemas import (
+    AccommodationRow,
+    Count,
+    DataQualityOut,
+    DayCount,
+    GenderShare,
+    IngestOut,
+    LeadersPreviewOut,
+    LeadersSyncOut,
+    ParticipantOut,
+    ReportOut,
+    StationArrivals,
+    SummaryOut,
+    TeamOut,
+)
 from hackpilot.registration.container import RegistrationContainer
 from hackpilot.registration.domain import (
     Participant,
@@ -17,6 +32,7 @@ from hackpilot.registration.services import IngestResult
 from hackpilot.registration.services.analytics import report_to_dict
 
 MAX_UPLOAD_BYTES = 5_000_000
+
 
 router = APIRouter(prefix="/registration", tags=["registration"], dependencies=[OrganizerOnly])
 analytics_router = APIRouter(prefix="/analytics", tags=["analytics"], dependencies=[OrganizerOnly])
@@ -70,7 +86,7 @@ def team_out(t: Team) -> dict[str, Any]:
     }
 
 
-@router.post("/ingest-form")
+@router.post("/ingest-form", response_model=IngestOut)
 def ingest_form(reg: RegistrationDep) -> dict[str, Any]:
     """Pull new rows from the Google Form response tab and re-clean."""
     try:
@@ -79,7 +95,7 @@ def ingest_form(reg: RegistrationDep) -> dict[str, Any]:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
 
 
-@router.post("/upload")
+@router.post("/upload", response_model=IngestOut)
 async def upload(request: Request, reg: RegistrationDep) -> dict[str, Any]:
     """Body: the CSV file itself (``Content-Type: text/csv``)."""
     body = await request.body()
@@ -97,22 +113,22 @@ async def upload(request: Request, reg: RegistrationDep) -> dict[str, Any]:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from None
 
 
-@router.get("/report")
+@router.get("/report", response_model=ReportOut)
 def report(reg: RegistrationDep) -> dict[str, Any]:
     return report_to_dict(reg.registrations.report())
 
 
-@router.get("/participants")
+@router.get("/participants", response_model=list[ParticipantOut])
 def participants(reg: RegistrationDep) -> list[dict[str, Any]]:
     return [participant_out(p) for p in reg.registrations.participants()]
 
 
-@router.get("/teams")
+@router.get("/teams", response_model=list[TeamOut])
 def teams(reg: RegistrationDep) -> list[dict[str, Any]]:
     return [team_out(t) for t in reg.registrations.teams()]
 
 
-@router.get("/leaders/preview")
+@router.get("/leaders/preview", response_model=LeadersPreviewOut)
 def leaders_preview(reg: RegistrationDep) -> dict[str, Any]:
     plan = reg.leader_sync.plan()
     return {
@@ -123,7 +139,7 @@ def leaders_preview(reg: RegistrationDep) -> dict[str, Any]:
     }
 
 
-@router.post("/leaders/sync")
+@router.post("/leaders/sync", response_model=LeadersSyncOut)
 def leaders_sync(reg: RegistrationDep) -> dict[str, Any]:
     outcome = reg.leader_sync.sync()
     r = outcome.result
@@ -137,12 +153,12 @@ def leaders_sync(reg: RegistrationDep) -> dict[str, Any]:
     }
 
 
-@analytics_router.get("/summary")
+@analytics_router.get("/summary", response_model=SummaryOut)
 def summary(reg: RegistrationDep) -> dict[str, Any]:
     return reg.analytics.summary()
 
 
-@analytics_router.get("/registrations-over-time")
+@analytics_router.get("/registrations-over-time", response_model=list[DayCount])
 def over_time(reg: RegistrationDep) -> list[dict[str, Any]]:
     return reg.analytics.registrations_over_time()
 
@@ -162,29 +178,31 @@ for _path, _field in (
     ("tracks", "track"),
     ("sources", "source"),
 ):
-    analytics_router.add_api_route(f"/{_path}", _breakdown(_field), methods=["GET"])
+    analytics_router.add_api_route(
+        f"/{_path}", _breakdown(_field), methods=["GET"], response_model=list[Count]
+    )
 
 
-@analytics_router.get("/skills")
+@analytics_router.get("/skills", response_model=list[Count])
 def skills(reg: RegistrationDep, top: Top = None) -> list[dict[str, Any]]:
     return reg.analytics.skills(top)
 
 
-@analytics_router.get("/gender")
+@analytics_router.get("/gender", response_model=list[GenderShare])
 def gender(reg: RegistrationDep) -> list[dict[str, Any]]:
     return reg.analytics.gender()
 
 
-@analytics_router.get("/accommodation")
+@analytics_router.get("/accommodation", response_model=list[AccommodationRow])
 def accommodation(reg: RegistrationDep) -> list[dict[str, Any]]:
     return reg.analytics.accommodation()
 
 
-@analytics_router.get("/arrivals")
+@analytics_router.get("/arrivals", response_model=list[StationArrivals])
 def arrivals(reg: RegistrationDep) -> list[dict[str, Any]]:
     return reg.analytics.arrivals()
 
 
-@analytics_router.get("/data-quality")
+@analytics_router.get("/data-quality", response_model=DataQualityOut)
 def data_quality(reg: RegistrationDep) -> dict[str, Any]:
     return reg.analytics.data_quality()

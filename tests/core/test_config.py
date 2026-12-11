@@ -27,6 +27,15 @@ CORE_FIELDS = {
     "smtp_password",
     "smtp_sender",
     "smtp_starttls",
+    "session_secret",
+    "session_ttl_hours",
+    "session_cookie_secure",
+    "users_tab",
+    "admin_email",
+    "admin_password_hash",
+    "bcrypt_rounds",
+    "cors_origins",
+    "web_base_url",
 }
 
 

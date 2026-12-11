@@ -29,3 +29,12 @@ artifacts/
 
 # Local tool binaries
 tools/
+
+# Web portal (web/)
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+web/blob-report/
+web/.vite/
+*.tsbuildinfo

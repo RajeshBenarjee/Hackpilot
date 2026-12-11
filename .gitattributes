@@ -2,3 +2,5 @@
 data/**/*.csv text eol=lf
 data/**/*.json text eol=lf
 *.ttf binary
+web/openapi.json text eol=lf
+web/src/api/schema.d.ts text eol=lf

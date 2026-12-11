@@ -12,6 +12,7 @@ from hackpilot.synthetic.domain.generators import (
     judges,
     rooms,
     team_strengths,
+    users,
     vehicles,
 )
 
@@ -27,5 +28,6 @@ __all__ = [
     "judges",
     "rooms",
     "team_strengths",
+    "users",
     "vehicles",
 ]

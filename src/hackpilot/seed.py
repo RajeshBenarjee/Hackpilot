@@ -42,6 +42,7 @@ from hackpilot.synthetic.domain import (
     judges,
     rooms,
     team_strengths,
+    users,
     vehicles,
 )
 
@@ -79,11 +80,14 @@ def seed(data_dir: Path = DATA_DIR, synthetic_dir: Path = SYNTHETIC_DIR) -> dict
     (synthetic_dir / "event.json").write_text(
         json.dumps(event_details(), indent=2) + "\n", encoding="utf-8", newline="\n"
     )
+    coordinator_rows = coordinators(stations)
+    judge_rows = judges(teams)
     files = {
         "rooms.csv": rooms(people),
         "vehicles.csv": vehicles(),
-        "coordinators.csv": coordinators(stations),
-        "judges.csv": judges(teams),
+        "coordinators.csv": coordinator_rows,
+        "judges.csv": judge_rows,
+        "users.csv": users(coordinator_rows, judge_rows),
         "judge_styles.csv": judge_styles(),
         "team_strengths.csv": team_strengths(teams),
         "arrivals.csv": arrival_scenarios(callable_teams),

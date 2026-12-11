@@ -9,6 +9,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
+from hackpilot.core.events import EventPublisher, ProposalCreated, ProposalDecided
 from hackpilot.core.proposals.model import (
     AuditEntry,
     AuditOutcome,
@@ -43,8 +44,10 @@ class ProposalService:
         auto_approve: bool = False,
         clock: Callable[[], datetime] = _utc_now,
         new_id: Callable[[], str] = _new_id,
+        events: EventPublisher | None = None,
     ) -> None:
         self._repository = repository
+        self._events = events
         self._audit = audit_log
         self._auto_approve = auto_approve
         self._clock = clock
@@ -80,6 +83,8 @@ class ProposalService:
         )
         self._repository.add(proposal)
         logger.info("Proposal created", extra={"proposal_id": proposal.id, "kind": kind})
+        if self._events is not None:
+            self._events.publish(ProposalCreated(proposal_id=proposal.id, kind=kind, title=title))
         if self._auto_approve:
             return self.approve(proposal.id, AUTO_ACTOR)
         return proposal
@@ -143,6 +148,12 @@ class ProposalService:
                 detail=detail,
             )
         )
+        if self._events is not None:
+            self._events.publish(
+                ProposalDecided(
+                    proposal_id=proposal.id, kind=proposal.kind, status=proposal.status.value
+                )
+            )
         logger.info(
             "Proposal decided",
             extra={

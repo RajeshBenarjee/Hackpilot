@@ -4,6 +4,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel
 
 from hackpilot.core.api_auth import OrganizerOnly
 from hackpilot.core.proposals import Proposal
@@ -12,6 +13,19 @@ from hackpilot.judging.container import JudgingContainer
 from hackpilot.judging.domain import InvalidScoreError, NoPanelPlanError, Standing
 from hackpilot.judging.domain.scoring import tie_action_items
 from hackpilot.judging.services import LinkError
+
+
+class JudgeProgress(BaseModel):
+    judge_id: str
+    submitted: int
+    expected: int
+
+
+class ProgressOut(BaseModel):
+    expected: int
+    submitted: int
+    judges: list[JudgeProgress]
+
 
 router = APIRouter(prefix="/judging", tags=["judging"], dependencies=[OrganizerOnly])
 public_router = APIRouter(prefix="/judging/score", tags=["judging"])
@@ -86,7 +100,7 @@ def panels(judging: JudgingDep) -> dict[str, Any]:
     }
 
 
-@router.get("/progress", summary="Scores submitted per judge")
+@router.get("/progress", summary="Scores submitted per judge", response_model=ProgressOut)
 def progress(judging: JudgingDep) -> dict[str, Any]:
     return judging.scoring.progress()
 

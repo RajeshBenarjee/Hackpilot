@@ -5,6 +5,7 @@ description = "AI voice agent that confirms team leaders' travel status, updates
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "bcrypt>=5.1.0",
     "fastapi>=0.167.0",
     "fpdf2>=2.9.0",
     "gspread>=6.2.1",
@@ -14,6 +15,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
+    "pyjwt>=2.15.1",
     "rapidfuzz>=3.14.7",
     "tzdata>=2024.1",
     "uharfbuzz>=0.57.0",

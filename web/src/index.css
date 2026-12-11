@@ -1,0 +1,95 @@
+@import "tailwindcss";
+@import "@fontsource-variable/public-sans";
+
+@custom-variant dark (&:is(.dark *));
+
+/* HackPilot tokens. Rail blue carries structure and primary actions; platform amber
+   is reserved for things that are live or need attention. */
+:root {
+  --rail: #1f3a68;
+  --rail-deep: #142847;
+  --paper: #f6f7f9;
+  --ink: #18212e;
+  --amber: #e8a317;
+  --confirmed: #2f7a55;
+  --escalated: #b3261e;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: #ffffff;
+  --card-foreground: var(--ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--ink);
+  --primary: var(--rail);
+  --primary-foreground: #ffffff;
+  --secondary: #e9edf3;
+  --secondary-foreground: var(--ink);
+  --muted: #eef1f5;
+  --muted-foreground: #5b6676;
+  --accent: #e6ecf6;
+  --accent-foreground: var(--rail);
+  --destructive: var(--escalated);
+  --border: #dde2ea;
+  --input: #cfd6e0;
+  --ring: #3b5f99;
+  --radius: 0.5rem;
+}
+
+@theme inline {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-rail: var(--rail);
+  --color-rail-deep: var(--rail-deep);
+  --color-amber: var(--amber);
+  --color-confirmed: var(--confirmed);
+  --color-escalated: var(--escalated);
+  --radius-sm: calc(var(--radius) - 3px);
+  --radius-md: calc(var(--radius) - 1px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/60;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "tnum" 1, "cv11" 1;
+  }
+  h1 {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+  h2 {
+    @apply text-lg font-semibold;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

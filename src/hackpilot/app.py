@@ -12,7 +12,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from hackpilot.arrival.adapters.google_sheet_repository import GoogleSheetRepository
 from hackpilot.arrival.api.invite_routes import router as invite_router
@@ -22,11 +24,16 @@ from hackpilot.arrival.config import ArrivalSettings
 from hackpilot.arrival.container import Container as ArrivalContainer
 from hackpilot.arrival.container import build_container as build_arrival
 from hackpilot.arrival.services.invites import INVITE_KIND
-from hackpilot.core.api_auth import OrganizerVerifier
+from hackpilot.core.api_auth import OrganizerVerifier, SignedIn
+from hackpilot.core.auth.setup import build_web_auth
+from hackpilot.core.auth.web import WebAuth
+from hackpilot.core.auth.web import router as auth_router
 from hackpilot.core.config import Mode
 from hackpilot.core.events import EventBus, InMemoryEventBus
+from hackpilot.core.live import LiveFeed
+from hackpilot.core.live import router as live_router
 from hackpilot.core.mail import Mailer
-from hackpilot.core.paths import ARTIFACTS_DIR
+from hackpilot.core.paths import ARTIFACTS_DIR, SYNTHETIC_DIR
 from hackpilot.core.ports import Scheduler
 from hackpilot.core.proposals import ProposalService
 from hackpilot.core.proposals.api import router as proposals_router
@@ -85,6 +92,8 @@ class HackPilot:
     judging: JudgingContainer
     postevent: PostEventContainer
     mailer: Mailer
+    auth: WebAuth
+    live: LiveFeed
 
 
 def build_hackpilot(
@@ -112,6 +121,7 @@ def build_hackpilot(
         SheetProposalRepository(spreadsheet.worksheet(settings.proposals_tab)),
         SheetAuditLog(spreadsheet.worksheet(settings.audit_log_tab)),
         auto_approve=settings.auto_approve,
+        events=events,
     )
     arrival = build_arrival(
         settings,
@@ -160,6 +170,18 @@ def build_hackpilot(
         scheduler=postevent_scheduler,
         export_dir=artifacts_dir / "postevent" if artifacts_dir else None,
     )
+    auth = build_web_auth(
+        settings, spreadsheet.worksheet(settings.users_tab), SYNTHETIC_DIR / "users.csv"
+    )
+
+    def station_of(row_id: str) -> str:
+        try:
+            return arrival.repository.get(row_id).station
+        except Exception:  # unknown row or Sheet error: the message goes to admins only
+            return ""
+
+    live = LiveFeed(station_of)
+    live.attach(events)
     return HackPilot(
         settings,
         spreadsheet,
@@ -172,6 +194,47 @@ def build_hackpilot(
         judging,
         postevent,
         mailer,
+        auth,
+        live,
+    )
+
+
+class SettingsOut(BaseModel):
+    """Read-only view for the portal's Settings page (no secrets)."""
+
+    mode: str
+    auto_approve: bool
+    call_channel: str
+    event_name: str
+    event_dates: str
+    judging_rooms: list[str]
+    judges_per_room: int
+    judging_main_criterion: str
+    email: str  # "outbox" (fake) or "smtp"
+    google_sheet: bool
+    telegram: bool
+    llm: bool
+    sign_in: bool
+    web_base_url: str
+
+
+def settings_view(settings: AppSettings, auth: WebAuth) -> SettingsOut:
+    fake = settings.mode is Mode.FAKE
+    return SettingsOut(
+        mode=settings.mode.value,
+        auto_approve=settings.auto_approve,
+        call_channel=settings.call_channel.value,
+        event_name=settings.event_name,
+        event_dates=settings.event_dates,
+        judging_rooms=list(settings.judging_rooms),
+        judges_per_room=settings.judges_per_room,
+        judging_main_criterion=settings.judging_main_criterion,
+        email="outbox" if fake else "smtp",
+        google_sheet=bool(settings.google_sheet_id) and not fake,
+        telegram=settings.telegram_bot_token is not None and not fake,
+        llm=settings.nvidia_api_key is not None and not fake,
+        sign_in=auth.codec is not None,
+        web_base_url=settings.web_base_url,
     )
 
 
@@ -196,6 +259,22 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
     app.state.logistics = hackpilot.logistics
     app.state.judging = hackpilot.judging
     app.state.postevent = hackpilot.postevent
+    app.state.auth = hackpilot.auth
+    app.state.live = hackpilot.live
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(settings.cors_origins),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Organizer-Key", "Authorization"],
+    )
+
+    settings_router = APIRouter(tags=["settings"], dependencies=[SignedIn])
+
+    @settings_router.get("/settings", summary="Mode, channels and event details (read-only)")
+    def read_settings() -> SettingsOut:
+        return settings_view(settings, hackpilot.auth)
+
     app.state.organizer_verifier = OrganizerVerifier(
         settings.organizer_api_key, allow_without_key=settings.mode is Mode.FAKE
     )
@@ -211,6 +290,9 @@ def create_app(hackpilot: HackPilot) -> FastAPI:
         judging_public_router,
         postevent_router,
         proposals_router,
+        auth_router,
+        live_router,
+        settings_router,
     ):
         app.include_router(router)
     return app

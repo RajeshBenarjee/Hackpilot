@@ -70,6 +70,23 @@ class CoreSettings(BaseSettings):
     smtp_sender: str = ""
     smtp_starttls: bool = True
 
+    # Web portal sign-in (``web/``). Live mode needs SESSION_SECRET (32+ characters);
+    # fake mode makes a random one per run. Users: the USERS_TAB Sheet tab (email, name,
+    # role, password_hash, station, judge_id) plus ADMIN_EMAIL / ADMIN_PASSWORD_HASH.
+    # Hashes: uv run python scripts/hash_password.py
+    session_secret: SecretStr | None = None
+    session_ttl_hours: float = Field(default=12, gt=0, le=24 * 14)
+    # Secure cookies (https only). Empty = on in live mode, off in fake mode.
+    session_cookie_secure: bool | None = None
+    users_tab: str = "Users"
+    admin_email: str = ""
+    admin_password_hash: SecretStr | None = None
+    bcrypt_rounds: int = Field(default=12, ge=4, le=16)
+    # Browser origins allowed to call the API with cookies (the Vite dev server).
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    # Public URL of the web portal; when set, emailed links open the portal pages.
+    web_base_url: str = ""
+
 
 def load_core_settings() -> CoreSettings:
     return CoreSettings()

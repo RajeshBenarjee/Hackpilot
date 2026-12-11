@@ -7,7 +7,12 @@ from fastapi import APIRouter, HTTPException, Request, status
 from starlette.concurrency import run_in_threadpool
 
 from hackpilot.arrival.adapters.vapi.report_parser import ReportParseError
-from hackpilot.arrival.api.dependencies import Authorized, ContainerDep
+from hackpilot.arrival.api.dependencies import (
+    Authorized,
+    ContainerDep,
+    ViewerDep,
+    WebhookAuthorized,
+)
 from hackpilot.arrival.api.schemas import CampaignOut, LeaderOut, WebhookOut
 from hackpilot.arrival.container import Container
 from hackpilot.arrival.ports import LeaderNotFoundError, PortError
@@ -21,10 +26,14 @@ def health(container: ContainerDep) -> dict[str, str]:
     return {"status": "ok", "mode": container.settings.mode.value}
 
 
-@router.get("/status", dependencies=[Authorized])
-def get_status(container: ContainerDep) -> list[LeaderOut]:
+@router.get("/status")
+def get_status(container: ContainerDep, viewer: ViewerDep) -> list[LeaderOut]:
+    """Every leader; a signed-in coordinator sees only their station."""
     try:
-        return [LeaderOut.from_leader(x) for x in container.repository.list_all()]
+        leaders = container.repository.list_all()
+        if viewer is not None:
+            leaders = [x for x in leaders if x.station == viewer.station]
+        return [LeaderOut.from_leader(x) for x in leaders]
     except PortError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc)) from exc
 
@@ -59,7 +68,7 @@ def call_one(row_id: str, container: ContainerDep) -> CampaignOut:
     return report
 
 
-@router.post("/vapi/webhook", dependencies=[Authorized])
+@router.post("/vapi/webhook", dependencies=[WebhookAuthorized])
 async def vapi_webhook(request: Request, container: ContainerDep) -> WebhookOut:
     try:
         payload: Any = await request.json()

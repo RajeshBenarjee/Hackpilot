@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from hackpilot.core.api_auth import OrganizerOnly
 from hackpilot.core.proposals import Proposal
+from hackpilot.logistics.api.schemas import RoomsOut
 from hackpilot.logistics.container import LogisticsContainer
 from hackpilot.logistics.domain import NoPlanError
 
@@ -40,7 +41,7 @@ def plan_rooms(logistics: LogisticsDep) -> dict[str, Any]:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
 
-@router.get("/rooms", summary="The approved room plan (by room)")
+@router.get("/rooms", summary="The approved room plan (by room)", response_model=RoomsOut)
 def rooms(logistics: LogisticsDep) -> dict[str, Any]:
     plan = logistics.rooms.current()
     contacts = logistics.data.contacts()
