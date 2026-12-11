@@ -9,8 +9,13 @@ and pickups, arrival confirmation, judging, and post-event follow-up. Organizers
 - ✅ Milestone 0.5: settings split, event bus, import rules, per-package coverage gate
 - ✅ Milestone 1: Registration & Data Intelligence (tagged `v0.6-registration`)
 - ✅ Milestone 1.1: fixes after review (see below)
-- ⏭ Milestone 2: Planning & Promotion
-- Milestone 3: Logistics · 4: Judging · 5: Post-event · 6: Voice upgrade, demo, docs
+- ✅ Milestone 2: Planning & Promotion — `hackpilot.promotion`
+- ✅ Synthetic event generator + `python -m hackpilot.seed` — `hackpilot.synthetic`
+- ✅ Milestone 3: Accommodation & Pickup Logistics — `hackpilot.logistics`
+- ✅ Milestone 4: Event-Day Judging — `hackpilot.judging` (scoring via one-time email links; Telegram buttons not built)
+- ✅ Milestone 5: Post-Event — `hackpilot.postevent`
+- ✅ Milestone 6 (part): `python -m hackpilot.demo` full lifecycle on synthetic data + dashboard Lifecycle tab
+- ⏭ Stage 2: real data and live services; Milestone 6 voice upgrade (Nemotron STT/TTS) and Mermaid README
 
 ## Non-negotiable rules
 1. Keep the layering: domain / ports / adapters / services / api per feature package under `src/hackpilot/<feature>/`.

@@ -1,11 +1,17 @@
 # HackPilot
 
-Organizer tooling for a hackathon. Features so far:
+HackPilot runs a hackathon from first post to final report. The system proposes each
+action and the organizer approves it.
 
-- **Registration & Data Intelligence** (Milestone 1): ingest Google Form / CSV
-  registrations, clean them, sync team leaders into the Leaders tab, analytics API and
-  a Streamlit dashboard.
-- **Arrival confirmation** (below): an AI calling agent for team leaders.
+| Module | What it does |
+|---|---|
+| **Promotion** (`promotion`) | LLM-written posting timeline, per-channel captions, posters, UTM links, scheduled publishing |
+| **Registration** (`registration`) | Ingests a Google Form or CSV, cleans and dedupes rows, forms teams, syncs leaders, analytics |
+| **Logistics** (`logistics`) | CP-SAT room allocation and station pickups; re-plans when a leader is late |
+| **Arrival** (`arrival`) | AI calls team leaders on arrival day and escalates to a human when needed |
+| **Judging** (`judging`) | CP-SAT judge panels and slots, one-time scoring links, z-score leaderboards, awards |
+| **Post-event** (`postevent`) | PDF certificates, thank-you emails, feedback analysis, final report, raw-data purge |
+| **Dashboard** | Streamlit UI over the API, with one tab per module and a step-by-step Lifecycle tab |
 
 The full roadmap and rules are in [docs/SPEC.md](docs/SPEC.md).
 
@@ -14,6 +20,120 @@ The full roadmap and rules are in [docs/SPEC.md](docs/SPEC.md).
 > Windows 10/11. In cmd, `^` continues a line and `%NAME%` reads a variable.
 > The easiest way to try the API is the browser: http://localhost:8000/docs
 > (click **Authorize** to enter the organizer key or Vapi secret, if you set them).
+
+## Quick start: the whole event on synthetic data (no accounts)
+
+`MODE=fake` needs no credentials:
+- Every Sheet tab lives in memory.
+- The AI calls are scripted.
+- Email is written as `.eml` files to `artifacts\outbox`.
+- Telegram messages are printed in the server window.
+
+```bat
+uv sync
+uv run python -m hackpilot.seed --reset
+uv run python -m hackpilot.demo
+```
+
+1. `seed` writes the synthetic event to `data\registrations_raw.csv` and `data\synthetic\`.
+   That is 111 raw sign-ups (100 people and 25 teams after cleaning), plus rooms,
+   vehicles, coordinators, judges, arrival scenarios and feedback answers. The same
+   data is written on every run. `--reset` also deletes `artifacts\`.
+2. `demo` runs the whole event in about 15 s with `AUTO_APPROVE` on and a virtual
+   clock, then writes everything to `artifacts\demo\`:
+   - `README.md` describes the run.
+   - `summary.json` holds the numbers.
+   - `sheet\*.csv` holds every tab.
+   - `outbox\*.eml` holds every email.
+   - `notifications.log` holds every Telegram or organizer alert.
+   - `audit_log.json` lists every approved action.
+   - `promotion\` holds the post texts and posters.
+   - `logistics\` holds the room and pickup plans.
+   - `judging\` holds the schedule and the leaderboard.
+   - `postevent\` holds the certificates and `final_report.md`/`.pdf`.
+
+   The demo covers promotion → registration → rooms and pickups → arrival calls
+   (on time, late, no answer, problem) → pickup re-plans → judging → certificates
+   and feedback → final report → purge of the raw sign-ups. Use `--out <folder>` to
+   write it somewhere else.
+
+**Interactive run (server + dashboard).** Use one cmd window for each step below.
+
+1. Start the API:
+
+   ```bat
+   set MODE=fake
+   uv run python -m hackpilot
+   ```
+
+   It serves http://localhost:8000 (API docs at http://localhost:8000/docs). To use
+   another port, add `--port 8010`.
+
+2. Start the dashboard, then open http://localhost:8501:
+
+   ```bat
+   uv run streamlit run src/hackpilot/dashboard/app.py
+   ```
+
+   - The **Lifecycle** tab runs the event step by step against this server.
+   - The other tabs show each module, plus the Proposals queue (approve or reject).
+   - By default every action waits in that queue. To skip the wait, run
+     `set AUTO_APPROVE=true` in the first window before starting the API.
+
+3. From a third window, use `curl.exe` (or `/docs`):
+
+   ```bat
+   curl.exe -X POST http://localhost:8000/registration/ingest-form
+   curl.exe -X POST http://localhost:8000/logistics/rooms/plan
+   curl.exe http://localhost:8000/proposals
+   curl.exe -X POST -H "Content-Type: application/json" -d "{\"by\":\"me\"}" http://localhost:8000/proposals/<proposal_id>/approve
+   curl.exe -X POST http://localhost:8000/judging/panels/plan
+   curl.exe -X POST http://localhost:8000/judging/simulate
+   curl.exe http://localhost:8000/judging/leaderboard
+   ```
+
+In fake mode the server keeps nothing between restarts. Restart it to start over.
+
+### API by module
+
+Everything except `/health` and the scoring links is organizer-only. In fake mode
+with no `ORGANIZER_API_KEY` set, requests need no key. "→ Proposal" means the call
+only creates a proposal. It runs once the proposal is approved (`/proposals/{id}/approve`).
+
+| Module | Endpoints |
+|---|---|
+| Promotion | `POST /promotion/plan` (event details → posts, each → Proposal), `GET /promotion/posts`, `POST /promotion/posts/{id}/publish-now`, `GET /promotion/posts/{id}/poster`, `GET /promotion/performance`, `POST /promotion/strategy-review` |
+| Registration | `POST /registration/ingest-form`, `POST /registration/upload` (CSV), `GET /registration/report`, `/participants`, `/teams`, `/leaders/preview`, `POST /registration/leaders/sync`, `GET /analytics/*` |
+| Logistics | `POST /logistics/rooms/plan` → Proposal, `GET /logistics/rooms`, `POST /logistics/pickups/plan` → Proposal, `GET /logistics/pickups`, `GET /logistics/arrivals` |
+| Arrival | `POST /start-calls`, `POST /calls/{row_id}`, `GET /status`, `/bot-invites` (see below) |
+| Judging | `POST /judging/panels/plan` → Proposal (approving it emails one-time scoring links), `GET /judging/panels`, `/progress`, `POST /judging/simulate` (fake mode only), `GET /judging/leaderboard?track=`, `POST /judging/results/publish` → Proposal |
+| Judges (public) | `GET`/`POST /judging/score/{token}`: score form; the link works once and expires after 24 h |
+| Post-event | `POST /postevent/certificates/render`, `POST /postevent/certificates/send` → Proposal, `GET /postevent/certificates/{participant_id}`, `GET /postevent/feedback`, `POST /postevent/feedback/reminders` → Proposal, `POST`/`GET /postevent/report`, `POST /postevent/purge` → Proposal |
+| Control | `GET /proposals`, `GET /proposals/{id}`, `POST /proposals/{id}/approve` / `reject` (body `{"by": "name"}`), `GET /audit-log` |
+
+How the planners decide:
+
+- **Rooms** (CP-SAT):
+  - Men go to male or mixed ("any") rooms and women to female or mixed rooms.
+    People who chose "other" or did not say get mixed rooms only.
+  - No room holds more people than it has beds.
+  - Teammates share a room first, then people from the same college.
+  - Everyone left without a bed is listed with the reason.
+- **Pickups:**
+  - Arrivals are grouped by station in 30-minute windows, and a team is never split
+    across vehicles.
+  - A vehicle needs 90 minutes between two trips.
+  - When a leader reports a delay, the new plan keeps every unaffected team on its
+    old vehicle. Only the coordinators of changed trips are messaged.
+- **Judge panels** (CP-SAT):
+  - No judge scores a team from their own college.
+  - Each judge's `max_teams` is respected, and rooms stay balanced.
+  - Judges are matched to each room's tracks by expertise.
+  - Slots last 15 minutes with 5-minute buffers.
+- **Leaderboard:**
+  - Each judge's scores are converted to z-scores, so harsh and lenient judges count
+    equally, then the criteria are weighted.
+  - Equal scores share a rank (no tie-break) and share the prize.
 
 ## Arrival: AI Travel-Confirmation Calling Agent
 
@@ -25,8 +145,8 @@ or a leader is delayed (≥ 30 min) or reports a problem.
 Runs entirely on free tiers (Vapi free credits, Twilio trial, Google Sheets API,
 Telegram Bot API, NVIDIA build.nvidia.com, Cloudflare Tunnel).
 
-> **Status:** Phases 1–3 complete; Phase 4 (calling + webhook + escalation) built and verified in fake mode. Full account setup and run
-> instructions arrive in Phase 6.
+> **Status:** built and verified in fake mode. The live setup (Vapi, Telegram, Sheets)
+> is described below.
 
 ## Architecture
 
@@ -48,6 +168,9 @@ src/hackpilot/
     proposals/       Proposal + ProposalService (approve/reject, AUTO_APPROVE),
                      AuditLog, Sheet + in-memory adapters, /proposals API
     llm.py           LLMPort: NimLLM (NVIDIA NIM) + deterministic FakeLLM
+    mail.py          Mailer port: SmtpMailer (live), OutboxMailer (.eml files, fake)
+    manual_scheduler.py  virtual clock used by the demo
+    sheets/*_tab.py  shared tab contracts (Leaders, Participants, Teams, Leaderboard)
     api_auth.py      organizer key check (X-Organizer-Key / Bearer)
     privacy.py, phone.py  masking of phones/emails, E.164 normalisation (used by
                      registration and arrival alike)
@@ -70,10 +193,21 @@ src/hackpilot/
     adapters/    Sheet stores (RawRegistrations, Participants, Teams, Leaders), catalogs
     services/    ingestion, leader sync (idempotent), analytics
     api/         /registration/* and /analytics/* (organizer only, masked output)
-    data_gen/    deterministic fake registrations, rooms, judges (with dirty rows)
+    data_gen/    deterministic fake registrations (with dirty rows)
+  promotion/       timeline + captions (LLM), posters (Pillow), UTM links, publishers
+                   (Telegram channel, SMTP, export files), scheduled posts as Proposals
+  logistics/       rooms.py / pickups.py (CP-SAT), re-plan on LeaderStatusChanged
+  judging/         panels.py (CP-SAT), scoring.py (z-scores, ranks), awards, one-time
+                   score links (hashed tokens), fake-mode judge simulation
+  postevent/       certificates + report PDFs (fpdf2), feedback analysis (NPS, themes),
+                   thank-you emails and 48 h reminders, raw-data purge Proposal
+  synthetic/       deterministic synthetic event (rooms, judges, arrivals, feedback ...)
+  seed.py          `python -m hackpilot.seed`: writes data/registrations_raw.csv + data/synthetic/
+  demo.py          `python -m hackpilot.demo`: full lifecycle -> artifacts/demo/
   dashboard/       Streamlit UI over the HTTP API (UI only, outside the coverage gate)
 data/catalogs/    colleges, cities, states, stations, tracks, skills (name, aliases)
                   + abbreviations.csv (univ -> university, engg -> engineering ...)
+data/synthetic/   synthetic event data written by the seed command
 docs/SPEC.md      specification and milestone plan
 ```
 
@@ -325,8 +459,7 @@ curl.exe -X POST -H "X-Vapi-Secret: %VAPI_WEBHOOK_SECRET%" http://localhost:8000
   in `.env`. With the default `CALL_CHANNEL=telegram_link`, talk links are printed in
   terminal 1. `set CALL_CHANNEL=phone` before starting the API gives scripted fake
   phone calls instead.
-- Regenerate the fake data files with
-  `uv run python -m hackpilot.registration.data_gen.generate`.
+- Regenerate the fake data files with `uv run python -m hackpilot.seed`.
 
 How the data is handled:
 

@@ -62,6 +62,17 @@ class Mailer(ABC):
         """Send ``email``; returns a reference (file name or message id). Raises MailError."""
 
 
+def _highest_number(directory: Path) -> int:
+    """Continue numbering after earlier runs, so restarts never overwrite old messages."""
+    if not directory.is_dir():
+        return 0
+    numbers = [int(m.group(1)) for f in directory.glob("*.eml") if (m := _NUMBERED.match(f.name))]
+    return max(numbers, default=0)
+
+
+_NUMBERED = re.compile(r"^(\d+)-")
+
+
 class OutboxMailer(Mailer):
     """Writes messages to a folder instead of sending them (fake mode and the demo)."""
 
@@ -69,7 +80,7 @@ class OutboxMailer(Mailer):
         self._directory = directory
         self._sender = sender
         self._lock = threading.Lock()
-        self._count = 0
+        self._count = _highest_number(directory)
         self.sent: list[Email] = []
 
     @property

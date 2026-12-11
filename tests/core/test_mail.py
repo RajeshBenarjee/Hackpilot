@@ -114,3 +114,12 @@ def test_build_mailer_by_mode(tmp_path: Path) -> None:
     assert isinstance(build_mailer(live, tmp_path), UnconfiguredMailer)
     smtp = CoreSettings(_env_file=None, mode=Mode.LIVE, smtp_host="h", smtp_sender="s@x.org")
     assert isinstance(build_mailer(smtp, tmp_path), SmtpMailer)
+
+
+def test_outbox_continues_numbering_after_restart(tmp_path: Path) -> None:
+    OutboxMailer(tmp_path).send(Email("a@example.org", "s", "b", tag="first"))
+    (tmp_path / "notes.eml").write_text("not numbered", encoding="utf-8")
+    second = OutboxMailer(tmp_path)
+    second.send(Email("b@example.org", "s", "b", tag="second"))
+    names = sorted(f.name for f in tmp_path.glob("0*.eml"))
+    assert names == ["0001-first.eml", "0002-second.eml"]
