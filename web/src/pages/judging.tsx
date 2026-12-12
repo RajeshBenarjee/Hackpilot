@@ -248,7 +248,7 @@ export function JudgingPage() {
     <>
       <PageHeader
         title="Judging"
-        description="Panels and slots, scoring progress, and the leaderboard."
+        description="Panels, scoring progress and the leaderboard."
         actions={
           <>
             {!approved && (

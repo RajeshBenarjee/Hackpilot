@@ -37,19 +37,14 @@ function NotPlanned({ what, onPlan, busy }: { what: "rooms" | "pickups"; onPlan?
       title={what === "rooms" ? "No room plan approved yet" : "No pickup plan approved yet"}
       action={
         onPlan && (
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button onClick={onPlan} disabled={busy}>
-              {what === "rooms" ? "Plan rooms" : "Plan pickups"}
-            </Button>
-            <Button variant="outline" asChild>
-              <Link to="/approvals">Open approvals</Link>
-            </Button>
-          </div>
+          <Button onClick={onPlan} disabled={busy}>
+            {what === "rooms" ? "Plan rooms" : "Plan pickups"}
+          </Button>
         )
       }
     >
       {onPlan
-        ? "Planning proposes an assignment; nothing is saved or sent until you approve it."
+        ? "HackPilot proposes an assignment. Nothing is saved or sent until you approve it."
         : "The organizers have not approved pickups yet. Your trips appear here once they do."}
     </EmptyState>
   );
@@ -334,15 +329,20 @@ export function LogisticsPage() {
     <>
       <PageHeader
         title="Logistics"
-        description="Rooms and station pickups. Plans are proposals: nothing is saved or sent until approved."
+        description="Rooms and station pickups. Nothing is saved or sent until you approve a plan."
         actions={
+          // Before a plan exists its tab offers "Plan ..."; afterwards, a new plan starts here.
           <>
-            <Button variant="outline" onClick={() => run("rooms")} disabled={plan.isPending}>
-              <BedDouble /> Plan rooms
-            </Button>
-            <Button variant="outline" onClick={() => run("pickups")} disabled={plan.isPending}>
-              <Bus /> Plan pickups
-            </Button>
+            {rooms.data?.approved && (
+              <Button variant="outline" onClick={() => run("rooms")} disabled={plan.isPending}>
+                <BedDouble /> New room plan
+              </Button>
+            )}
+            {pickups.data?.approved && (
+              <Button variant="outline" onClick={() => run("pickups")} disabled={plan.isPending}>
+                <Bus /> New pickup plan
+              </Button>
+            )}
           </>
         }
       />

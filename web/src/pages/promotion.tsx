@@ -287,7 +287,7 @@ export function PromotionPage() {
     <>
       <PageHeader
         title="Promotion"
-        description="The post timeline, what each post looks like, and which channels bring sign-ups."
+        description="The post timeline, and which channels bring sign-ups."
         actions={
           <>
             <Button

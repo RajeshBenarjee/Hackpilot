@@ -14,31 +14,60 @@ function Sidebar({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
   const pending = useProposals("PENDING", isAdmin);
   const waiting = isAdmin ? (pending.data?.length ?? 0) : 0;
   const items = NAV.filter((n) => n.roles.includes(me.role));
+  const groups = [...new Set(items.map((n) => n.group))];
   return (
-    <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 px-3">
-      {items.map(({ to, label, icon: Icon }) => (
-        <NavLink
-          key={to}
-          to={to}
-          end={to === "/"}
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              "flex items-center gap-3 rounded-md px-3 py-2 text-sm text-white/75 hover:bg-white/8 hover:text-white",
-              isActive && "bg-white/12 font-medium text-white",
-            )
-          }
-        >
-          <Icon className="size-4" />
-          <span className="flex-1">{label}</span>
-          {to === "/approvals" && waiting > 0 && (
-            <span className="rounded-full bg-amber px-1.5 text-xs font-semibold text-rail-deep" aria-label={`${waiting} waiting`}>
-              {waiting}
-            </span>
-          )}
-        </NavLink>
+    <nav aria-label="Main" className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 pb-4">
+      {groups.map((group) => (
+        <div key={group || "top"} className="flex flex-col gap-0.5">
+          {group && <p className="px-3 pb-1 text-xs text-white/45">{group}</p>}
+          {items
+            .filter((n) => n.group === group)
+            .map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={to === "/"}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  cn(
+                    "relative flex items-center gap-3 rounded-md px-3 py-1.5 text-sm text-white/70 transition-colors hover:bg-white/6 hover:text-white",
+                    isActive && "bg-white/10 font-medium text-white before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-full before:bg-amber",
+                  )
+                }
+              >
+                <Icon className="size-4 opacity-80" />
+                <span className="flex-1">{label}</span>
+                {to === "/approvals" && waiting > 0 && (
+                  <span className="rounded-full bg-amber px-1.5 text-xs font-semibold text-rail-deep tabular-nums" aria-label={`${waiting} waiting`}>
+                    {waiting}
+                  </span>
+                )}
+              </NavLink>
+            ))}
+        </div>
       ))}
     </nav>
+  );
+}
+
+function initials(name: string): string {
+  const words = name.replace(/\(.*?\)/g, "").trim().split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? "") + (words.length > 1 ? (words.at(-1)?.[0] ?? "") : "")).toUpperCase() || "?";
+}
+
+const ROLE_LABEL: Record<Me["role"], string> = { admin: "Organizer", coordinator: "Coordinator", judge: "Judge" };
+
+function UserFooter({ me }: { me: Me }) {
+  return (
+    <div className="flex items-center gap-3 border-t border-white/10 px-5 py-4">
+      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold text-white" aria-hidden>
+        {initials(me.name)}
+      </span>
+      <div className="min-w-0 text-xs leading-tight">
+        <p className="truncate font-medium text-white">{me.name}</p>
+        <p className="truncate text-white/55">{me.station || ROLE_LABEL[me.role]}</p>
+      </div>
+    </div>
   );
 }
 
@@ -70,10 +99,7 @@ export function Layout({ me }: { me: Me }) {
       <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col bg-rail lg:flex">
         <Brand />
         <Sidebar me={me} />
-        <p className="px-6 py-4 text-xs text-white/55">
-          {me.name}
-          {me.station && <><br />{me.station}</>}
-        </p>
+        <UserFooter me={me} />
       </aside>
 
       {open && (
@@ -87,16 +113,17 @@ export function Layout({ me }: { me: Me }) {
               </Button>
             </div>
             <Sidebar me={me} onNavigate={() => setOpen(false)} />
+            <UserFooter me={me} />
           </aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-30 flex h-12 items-center gap-3 border-b bg-background/90 px-4 backdrop-blur lg:px-8">
           <Button variant="ghost" size="icon" className="lg:hidden" onClick={() => setOpen(true)} aria-label="Open menu">
             <Menu />
           </Button>
-          <p className="truncate text-sm font-medium">{settings.data?.event_name ?? "HackPilot"}</p>
+          <p className="truncate text-sm text-muted-foreground">{settings.data?.event_name ?? "HackPilot"}</p>
           {settings.data?.mode === "fake" && <Badge tone="outline">Demo data</Badge>}
           {isAdmin && settings.data?.auto_approve && (
             <Badge tone="amber" title="Proposals run without waiting for approval">Auto-approve on</Badge>
@@ -113,7 +140,7 @@ export function Layout({ me }: { me: Me }) {
             <span className="hidden sm:inline">Sign out</span>
           </Button>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-8 lg:py-8">
           <Outlet />
         </main>
       </div>

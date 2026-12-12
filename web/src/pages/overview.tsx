@@ -9,7 +9,7 @@ import {
   useRooms,
   useSummary,
 } from "@/api/queries";
-import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/page";
+import { ErrorState, Loading, PageHeader } from "@/components/page";
 import { kindLabel, StatusBadge } from "@/components/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -113,9 +113,9 @@ function usePhases(): Phase[] {
 
 function PhaseTrack({ phases }: { phases: Phase[] }) {
   return (
-    <ol className="relative grid gap-6 rounded-lg border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:p-0">
+    <ol className="relative grid grid-cols-2 gap-x-4 gap-y-6 rounded-lg border bg-card p-4 sm:p-5 lg:grid-cols-4 lg:gap-0 lg:p-0">
       {phases.map((p, i) => (
-        <li key={p.name} className={cn("relative lg:px-6 lg:py-6", i > 0 && "lg:border-l")}>
+        <li key={p.name} className={cn("relative min-w-0 lg:px-6 lg:py-6", i > 0 && "lg:border-l")}>
           <div className="flex items-center gap-2 text-sm">
             <span className={cn("size-2.5 rounded-full border-2", DOT[p.state])} aria-hidden />
             <Link to={p.to} className="font-medium hover:underline">
@@ -134,7 +134,7 @@ function PhaseTrack({ phases }: { phases: Phase[] }) {
             </div>
           ) : (
             <>
-              <p className="mt-3 text-3xl font-semibold tracking-tight">{p.figure}</p>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums sm:mt-3 sm:text-3xl">{p.figure}</p>
               <p className="text-sm text-muted-foreground">{p.caption}</p>
               {p.detail && <p className="mt-1 text-sm font-medium text-[#7a5300]">{p.detail}</p>}
             </>
@@ -192,7 +192,7 @@ function Activity() {
     <Card>
       <CardHeader>
         <CardTitle>Recent activity</CardTitle>
-        <Button asChild variant="ghost" size="sm">
+        <Button asChild variant="outline" size="sm">
           <Link to="/audit">Audit log</Link>
         </Button>
       </CardHeader>
@@ -202,7 +202,7 @@ function Activity() {
         ) : audit.error ? (
           <ErrorState error={audit.error} onRetry={() => void audit.refetch()} />
         ) : recent.length === 0 ? (
-          <EmptyState title="No decisions yet">Approved and rejected proposals show up here.</EmptyState>
+          <p className="text-sm text-muted-foreground">No decisions yet. Approved and rejected proposals show up here.</p>
         ) : (
           <ol className="space-y-3">
             {recent.map((e) => (
@@ -232,7 +232,7 @@ export function OverviewPage() {
   const phases = usePhases();
   return (
     <>
-      <PageHeader title="Overview" description="Where the event stands, phase by phase." />
+      <PageHeader title="Overview" description="Where the event stands right now." />
       <PhaseTrack phases={phases} />
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Pending />

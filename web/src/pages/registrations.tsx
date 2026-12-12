@@ -380,23 +380,26 @@ function every(seconds: number): string {
 }
 
 /** One line under the header: when the Form was last read, or why it could not be. */
-function FormSync() {
+function FormSyncError() {
   const { data } = useSyncStatus();
-  if (!data) return null;
-  const timer = data.interval_seconds > 0 ? `Checked every ${every(data.interval_seconds)}.` : "Checked when you pull.";
-  if (!data.ok) {
-    return (
-      <p role="alert" className="mb-4 rounded-lg border border-escalated/40 bg-escalated/5 p-3 text-sm">
-        <span className="font-medium text-escalated">The sign-up form could not be read. </span>
-        {data.error} {data.at && <span className="text-muted-foreground">(tried {formatDateTime(data.at)})</span>}
-      </p>
-    );
-  }
+  if (!data || data.ok) return null;
   return (
-    <p className="mb-4 text-sm text-muted-foreground">
-      {data.at ? `Sign-up form last read ${formatDateTime(data.at)}: ${plural(data.new, "new answer")}. ` : "Sign-up form not read yet. "}
-      {timer}
+    <p role="alert" className="mb-4 rounded-lg border border-escalated/40 bg-escalated/5 p-3 text-sm">
+      <span className="font-medium text-escalated">The sign-up form could not be read. </span>
+      {data.error} {data.at && <span className="text-muted-foreground">(tried {formatDateTime(data.at)})</span>}
     </p>
+  );
+}
+
+function FormSyncNote() {
+  const { data } = useSyncStatus();
+  if (!data?.ok) return null;
+  const timer = data.interval_seconds > 0 ? ` Checked every ${every(data.interval_seconds)}.` : "";
+  return (
+    <span className="mt-1 block text-xs">
+      {data.at ? `Form last read ${formatDateTime(data.at)}: ${plural(data.new, "new answer")}.` : "Form not read yet."}
+      {timer}
+    </span>
   );
 }
 
@@ -441,10 +444,15 @@ export function RegistrationsPage() {
     <>
       <PageHeader
         title="Registrations"
-        description="Sign-ups after cleaning. Contact details are masked; the raw rows stay in the Sheet until the post-event purge."
+        description={
+          <>
+            Cleaned sign-ups. Contact details are masked.
+            <FormSyncNote />
+          </>
+        }
         actions={actions}
       />
-      <FormSync />
+      <FormSyncError />
       {error ? (
         <ErrorState
           error={error}

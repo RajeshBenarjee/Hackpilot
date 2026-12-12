@@ -62,8 +62,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed px-6 py-10 text-center">
-      <Inbox className="size-6 text-muted-foreground" />
+    <div className="flex flex-col items-center gap-1.5 rounded-lg bg-muted/50 px-6 py-10 text-center">
+      <Inbox className="mb-1 size-5 text-muted-foreground/70" />
       <p className="font-medium">{title}</p>
       {children && <p className="max-w-md text-sm text-muted-foreground">{children}</p>}
       {action && <div className="mt-2">{action}</div>}

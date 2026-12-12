@@ -148,7 +148,7 @@ export function ApprovalsPage() {
     <>
       <PageHeader
         title="Approvals"
-        description="Anything that reaches people or commits rooms, vehicles or judges waits here until you approve it."
+        description="Messages, posts and plans wait here until you approve them."
       />
       {settings.data?.auto_approve && (
         <p className="mb-4 rounded-lg border border-amber/50 bg-amber/10 p-3 text-sm">

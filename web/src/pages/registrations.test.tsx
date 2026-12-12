@@ -66,7 +66,7 @@ test("team leaders are previewed, then sent to arrivals", async () => {
 test("says when the sign-up form was last read and how often", async () => {
   mockApi(registrationApi());
   renderApp("/registrations");
-  expect(await screen.findByText(/Sign-up form last read/)).toHaveTextContent("1 Dec, 09:00 am: 2 new answers. Checked every 5 minutes.");
+  expect(await screen.findByText(/Form last read/)).toHaveTextContent("1 Dec, 09:00 am: 2 new answers. Checked every 5 minutes.");
 });
 
 test("a form that cannot be read is shown with the server's reason", async () => {

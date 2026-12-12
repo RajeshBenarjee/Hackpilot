@@ -125,7 +125,7 @@ function Board({ leaders, canCall }: { leaders: Leader[]; canCall: (l: Leader) =
             const due = splitTime(l.expected_arrival);
             const eta = newTime(l);
             return (
-              <tr key={l.row_id} className={cn("align-top", changed.has(l.row_id) && "board-flash")} data-status={l.status}>
+              <tr key={l.row_id} className={cn("group align-top", changed.has(l.row_id) && "board-flash")} data-status={l.status}>
                 <td className="px-4 py-3">
                   <p className="text-xl font-semibold tabular-nums tracking-tight">{due.time}</p>
                   <p className="text-xs text-white/55">{due.day}</p>
@@ -148,14 +148,14 @@ function Board({ leaders, canCall }: { leaders: Leader[]; canCall: (l: Leader) =
                 </td>
                 <td className="hidden px-4 py-3 tabular-nums lg:table-cell">{eta ?? <span className="text-white/40">–</span>}</td>
                 <td className="hidden px-4 py-3 sm:table-cell">
-                  {l.registered_with_bot ? <span className="text-[#86DDB0]">Joined</span> : <span className="text-white/55">Not yet</span>}
+                  {l.registered_with_bot ? <span className="text-white/60">Joined</span> : <span className="text-[#F2C46B]">Not yet</span>}
                 </td>
                 <td className="px-4 py-2 text-right">
                   {canCall(l) && l.status !== "CONFIRMED" && (
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-white hover:bg-white/10 hover:text-white"
+                      className="text-white hover:bg-white/10 hover:text-white md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100"
                       disabled={l.status === "CALLING" || (call.isPending && call.variables === l.row_id)}
                       onClick={() => ring(l)}
                       aria-label={`Call ${l.name}`}
@@ -299,8 +299,8 @@ export function ArrivalsPage() {
   const notJoined = all.filter((l) => !l.registered_with_bot).length;
 
   const description = isAdmin
-    ? "Team leaders by expected arrival. Calls confirm each team's train or bus; delays move pickups."
-    : `Team leaders arriving at ${me?.station || "your station"}. Call anyone who has not confirmed.`;
+    ? "Team leaders by arrival time. A call confirms each team's train or bus."
+    : `Leaders arriving at ${me?.station || "your station"}. Call anyone who has not confirmed.`;
 
   return (
     <>

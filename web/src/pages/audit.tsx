@@ -10,7 +10,7 @@ export function AuditPage() {
   const audit = useAuditLog();
   return (
     <>
-      <PageHeader title="Audit log" description="Every approved, failed or rejected proposal, with who decided it." />
+      <PageHeader title="Audit log" description="Every decision on a proposal, and who made it." />
       <QueryView query={audit}>
         {(entries) => (
           <DataTable
@@ -53,7 +53,7 @@ export function SettingsPage() {
     <>
       <PageHeader
         title="Settings"
-        description="Read-only. Change these in the server's .env file and restart it."
+        description="Read-only. Change these in .env, then restart the API."
       />
       <QueryView query={settings}>
         {(s) => (
