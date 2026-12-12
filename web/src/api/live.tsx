@@ -7,6 +7,7 @@ export const POLL_MS = 10_000;
 /** Which queries an SSE topic makes stale. */
 const INVALIDATES: Record<string, string[][]> = {
   arrival: [["status"], ["logistics"], ["overview"]],
+  roster: [["status"], ["overview"], ["registration"], ["logistics"]],
   proposal: [["proposals"], ["audit"], ["overview"], ["logistics"], ["judging"], ["postevent"], ["promotion"]],
 };
 

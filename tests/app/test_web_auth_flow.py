@@ -16,7 +16,7 @@ from hackpilot.arrival.config import CallChannel
 from hackpilot.core.auth import Principal, Role
 from hackpilot.core.auth.setup import DEMO_PASSWORD
 from hackpilot.core.config import Mode
-from hackpilot.core.events import LeaderStatusChanged
+from hackpilot.core.events import InMemoryEventBus, LeadersSynced, LeaderStatusChanged
 from hackpilot.core.live import LiveFeed, LiveMessage, accepts_for, stream
 from tests.fakes import ManualScheduler, RecordingNotifier
 
@@ -145,7 +145,21 @@ def test_live_feed_filters_by_role_and_station() -> None:
     assert accepts_for(admin)(proposal) and accepts_for(admin)(arrival)
     assert accepts_for(coord)(arrival) and not accepts_for(coord)(proposal)
     assert not accepts_for(other)(arrival)
+    roster = LiveMessage("roster", {"inserted": 1, "updated": 0})
+    assert accepts_for(coord)(roster) and accepts_for(other)(roster)
     assert arrival.sse().startswith("event: arrival\ndata: {")
+
+
+def test_leader_sync_publishes_a_roster_message_only_on_change() -> None:
+    feed = LiveFeed()
+    seen: list[LiveMessage] = []
+    feed.publish = seen.append  # type: ignore[method-assign,assignment]
+    bus = InMemoryEventBus()
+    feed.attach(bus)
+    bus.publish(LeadersSynced(inserted=0, updated=0))
+    assert seen == []
+    bus.publish(LeadersSynced(inserted=2, updated=1))
+    assert seen == [LiveMessage("roster", {"inserted": 2, "updated": 1})]
 
 
 def test_stream_yields_hello_messages_and_heartbeats() -> None:

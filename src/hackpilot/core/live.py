@@ -18,7 +18,13 @@ from fastapi.responses import StreamingResponse
 
 from hackpilot.core.auth import Principal, Role
 from hackpilot.core.auth.web import session_principal
-from hackpilot.core.events import EventBus, LeaderStatusChanged, ProposalCreated, ProposalDecided
+from hackpilot.core.events import (
+    EventBus,
+    LeadersSynced,
+    LeaderStatusChanged,
+    ProposalCreated,
+    ProposalDecided,
+)
 
 HEARTBEAT_SECONDS = 15.0
 QUEUE_LIMIT = 500  # a stalled client drops messages instead of growing memory
@@ -26,7 +32,7 @@ QUEUE_LIMIT = 500  # a stalled client drops messages instead of growing memory
 
 @dataclass(frozen=True, slots=True)
 class LiveMessage:
-    topic: str  # "arrival" | "proposal"
+    topic: str  # "arrival" | "proposal" | "roster"
     data: dict[str, Any]
     station: str = ""  # arrival messages: the leader's station (coordinator filter)
 
@@ -54,6 +60,7 @@ class LiveFeed:
 
     def attach(self, bus: EventBus) -> None:
         bus.subscribe(LeaderStatusChanged, self._on_leader)
+        bus.subscribe(LeadersSynced, self._on_roster)
         bus.subscribe(ProposalCreated, self._on_created)
         bus.subscribe(ProposalDecided, self._on_decided)
 
@@ -95,6 +102,13 @@ class LiveFeed:
             )
         )
 
+    def _on_roster(self, event: LeadersSynced) -> None:
+        """New or changed team leaders: open boards re-fetch (counts only)."""
+        if event.inserted or event.updated:
+            self.publish(
+                LiveMessage("roster", {"inserted": event.inserted, "updated": event.updated})
+            )
+
     def _on_created(self, event: ProposalCreated) -> None:
         self.publish(
             LiveMessage(
@@ -113,10 +127,13 @@ class LiveFeed:
 
 
 def accepts_for(principal: Principal) -> Callable[[LiveMessage], bool]:
-    """Admins get everything; coordinators get arrival news of their station only."""
+    """Admins get everything; coordinators get arrival news of their station and
+    roster changes (counts only, so they can re-fetch their filtered board)."""
     if principal.role is Role.ADMIN:
         return lambda _m: True
-    return lambda m: m.topic == "arrival" and m.station == principal.station
+    return lambda m: (
+        m.topic == "roster" or (m.topic == "arrival" and m.station == principal.station)
+    )
 
 
 async def stream(
