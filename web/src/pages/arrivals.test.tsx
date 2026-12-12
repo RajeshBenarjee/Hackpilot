@@ -15,7 +15,7 @@ const rows = () => screen.getAllByRole("row").slice(1);
 test("the board lists leaders by due time with their status", async () => {
   mockApi({ ...adminApi(), "GET /status": board });
   renderApp("/arrivals");
-  await screen.findByText("Null Crew");
+  await screen.findAllByText("Null Crew");
   expect(rows().map((r) => within(r).getAllByRole("cell")[1]?.textContent)).toEqual([
     expect.stringContaining("Null Crew"),
     expect.stringContaining("Async Labs"),

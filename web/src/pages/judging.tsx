@@ -32,8 +32,8 @@ function proposalToast(p: ProposalRef) {
 function Bar({ value, max, label }: { value: number; max: number; label: string }) {
   const pct = max ? Math.round((value / max) * 100) : 0;
   return (
-    <span className="block h-1.5 rounded-full bg-muted" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
-      <span className={pct === 100 ? "block h-1.5 rounded-full bg-confirmed" : "block h-1.5 rounded-full bg-rail"} style={{ width: `${pct}%` }} />
+    <span className="block h-1.5 rounded-full bg-white/[0.06]" role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={max}>
+      <span className={pct === 100 ? "block h-1.5 rounded-full bg-confirmed" : "block h-1.5 rounded-full bg-violet"} style={{ width: `${pct}%` }} />
     </span>
   );
 }
@@ -128,7 +128,7 @@ function Scoring({ progress, names }: { progress: Progress; names: Map<string, s
               </TableBody>
             </Table>
             {shown.length < progress.missing.length && (
-              <button type="button" className="w-full border-t py-2 text-sm text-primary hover:bg-muted/50" onClick={() => setAll(true)}>
+              <button type="button" className="w-full border-t py-2 text-sm text-[#a78bfa] hover:bg-accent" onClick={() => setAll(true)}>
                 Show all {progress.missing.length}
               </button>
             )}

@@ -6,7 +6,7 @@ import { renderApp } from "@/test/render";
 
 test("rooms by building, with the people who have no bed", async () => {
   mockApi(logisticsApi());
-  renderApp("/logistics");
+  renderApp("/accommodation");
   expect(await screen.findByText(/guests have a bed/)).toHaveTextContent("2 of 3 guests have a bed (4 beds in 2 rooms).");
   expect(screen.getByRole("heading", { name: "Block A" })).toBeInTheDocument();
   expect(screen.getByText("Without a bed (1)")).toBeInTheDocument();
@@ -18,7 +18,7 @@ test("rooms by building, with the people who have no bed", async () => {
 
 test("pickups per station flag teams whose delay misses the trip", async () => {
   mockApi(logisticsApi());
-  renderApp("/logistics");
+  renderApp("/transportation");
   await userEvent.click(await screen.findByRole("tab", { name: "Pickups" }));
   const kacheguda = screen.getByRole("heading", { name: "Kacheguda" }).closest("section") as HTMLElement;
   expect(within(kacheguda).getByText("Misses this pickup")).toBeInTheDocument();
@@ -30,7 +30,7 @@ test("pickups per station flag teams whose delay misses the trip", async () => {
 
 test("re-plan history shows each change and links pending ones to Approvals", async () => {
   mockApi(logisticsApi());
-  renderApp("/logistics");
+  renderApp("/transportation");
   await userEvent.click(await screen.findByRole("tab", { name: /Re-plans \(1\)/ }));
   expect(screen.getByText("V5 at 07:00, Kacheguda")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Review in Approvals" })).toHaveAttribute("href", "/approvals");
@@ -42,7 +42,7 @@ test("planning rooms creates a proposal and says where it waits", async () => {
     "GET /logistics/rooms": rooms,
     "POST /logistics/rooms/plan": { proposal_id: "PR-1", kind: "logistics.room_plan", title: "Room allocation", summary: "70 of 73 guests housed", status: "PENDING", result: "", error: "" },
   });
-  renderApp("/logistics");
+  renderApp("/logistics"); // the old address still lands on rooms
   expect(await screen.findByText("No room plan approved yet")).toBeInTheDocument();
   await userEvent.click(screen.getAllByRole("button", { name: "Plan rooms" })[0] as HTMLElement);
   expect(await screen.findByText("Room allocation is waiting in Approvals.")).toBeInTheDocument();

@@ -25,9 +25,9 @@ import { Input, NativeSelect, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatDateTime, plural } from "@/lib/utils";
 
-/** One validated chart hue (dataviz reference slot 1); rail navy is too dark for marks. */
-const MARK = "#257de0";
-const INK = "#5b6576";
+/** One chart hue (violet) on the dark surface; text stays in text tokens. */
+const MARK = "#8B5CF6";
+const INK = "#8f9ab0";
 
 const CHANNEL: Record<string, string> = {
   instagram: "Instagram",
@@ -63,16 +63,16 @@ function SourcesChart({ rows }: { rows: Schemas["PerformanceRow"][] }) {
         <div className="h-64" role="img" aria-label="Bar chart of sign-ups by source">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} layout="vertical" margin={{ left: 8, right: 24 }} barCategoryGap={6}>
-              <CartesianGrid horizontal={false} stroke="#e7e9ee" />
+              <CartesianGrid horizontal={false} stroke="#1c2539" />
               <XAxis type="number" allowDecimals={false} tick={{ fill: INK, fontSize: 12 }} axisLine={false} tickLine={false} />
               <YAxis type="category" dataKey="name" width={84} tick={{ fill: INK, fontSize: 12 }} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ fill: "#f1f3f6" }} content={<ChartTooltip unit="sign-ups" />} />
+              <Tooltip cursor={{ fill: "rgba(255,255,255,0.03)" }} content={<ChartTooltip unit="sign-ups" />} />
               <Bar dataKey="signups" fill={MARK} radius={[0, 4, 4, 0]} maxBarSize={18} />
             </BarChart>
           </ResponsiveContainer>
         </div>
         <details className="mt-3 text-sm">
-          <summary className="cursor-pointer text-primary">Show as table</summary>
+          <summary className="cursor-pointer text-[#a78bfa]">Show as table</summary>
           <table className="mt-2 w-full text-left">
             <thead className="text-muted-foreground">
               <tr>
@@ -112,10 +112,10 @@ function OverTimeChart({ days }: { days: Schemas["DayCount"][] }) {
         <div className="h-64" role="img" aria-label="Line chart of total sign-ups by day">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ left: 0, right: 16, top: 8 }}>
-              <CartesianGrid vertical={false} stroke="#e7e9ee" />
+              <CartesianGrid vertical={false} stroke="#1c2539" />
               <XAxis dataKey="day" tick={{ fill: INK, fontSize: 12 }} axisLine={false} tickLine={false} minTickGap={24} />
               <YAxis allowDecimals={false} width={36} tick={{ fill: INK, fontSize: 12 }} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ stroke: "#c9ced8" }} content={<ChartTooltip unit="in total" />} />
+              <Tooltip cursor={{ stroke: "#3a4766" }} content={<ChartTooltip unit="in total" />} />
               <Line type="monotone" dataKey="cumulative" stroke={MARK} strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
             </LineChart>
           </ResponsiveContainer>
@@ -137,7 +137,7 @@ function PostCard({ post, onPreview }: { post: Post; onPreview: () => void }) {
         </div>
         <p className="font-semibold">{post.subject || post.title}</p>
         <p className="line-clamp-3 text-sm whitespace-pre-line text-muted-foreground">{post.text}</p>
-        {post.error && <p className="text-sm text-escalated">{post.error}</p>}
+        {post.error && <p className="text-sm text-[#f87171]">{post.error}</p>}
         <div className="flex flex-wrap gap-2 pt-1">
           <Button size="sm" variant="ghost" onClick={onPreview}>
             Preview

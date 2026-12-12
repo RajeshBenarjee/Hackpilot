@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { EmptyState } from "@/components/page";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -28,7 +29,10 @@ export function DataTable<T>({
   toolbar,
   empty = "Nothing here yet.",
   initialSort,
-  pageSize = 50,
+  pageSize = 25,
+  initialQuery = "",
+  onRowClick,
+  exportName,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -38,10 +42,16 @@ export function DataTable<T>({
   empty?: string;
   initialSort?: { key: string; desc?: boolean };
   pageSize?: number;
+  /** Search text to start with (e.g. from a ?q= link). */
+  initialQuery?: string;
+  /** Makes rows clickable (and keyboard-activatable). */
+  onRowClick?: (row: T) => void;
+  /** Adds an "Export CSV" button; the file is the filtered, sorted rows. */
+  exportName?: string;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [sort, setSort] = useState(initialSort ?? null);
-  const [limit, setLimit] = useState(pageSize);
+  const [page, setPage] = useState(0);
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -60,6 +70,23 @@ export function DataTable<T>({
     return found;
   }, [rows, columns, query, sort]);
 
+  const pages = Math.max(1, Math.ceil(shown.length / pageSize));
+  const current = Math.min(page, pages - 1);
+  const visible = shown.slice(current * pageSize, (current + 1) * pageSize);
+
+  const exportCsv = () => {
+    const cell = (v: unknown) => {
+      const text = String(v ?? "");
+      return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const lines = [columns.map((c) => cell(c.header)).join(",")];
+    for (const r of shown) lines.push(columns.map((c) => cell(read(r, c))).join(","));
+    const url = URL.createObjectURL(new Blob([`${lines.join("\n")}\n`], { type: "text/csv" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${exportName}.csv` });
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-3">
       {(searchPlaceholder || toolbar) && (
@@ -70,7 +97,10 @@ export function DataTable<T>({
               <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
               <Input
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(0);
+                }}
                 placeholder={searchPlaceholder}
                 className="pl-8"
               />
@@ -80,12 +110,17 @@ export function DataTable<T>({
           <span className="ml-auto text-xs text-muted-foreground">
             {shown.length === rows.length ? `${rows.length} rows` : `${shown.length} of ${rows.length}`}
           </span>
+          {exportName && (
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={shown.length === 0}>
+              <Download /> Export CSV
+            </Button>
+          )}
         </div>
       )}
       {shown.length === 0 ? (
         <EmptyState title={query ? "No matches" : empty} />
       ) : (
-        <div className="rounded-lg border bg-card">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -111,8 +146,20 @@ export function DataTable<T>({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {shown.slice(0, limit).map((row) => (
-                <TableRow key={rowKey(row)}>
+              {visible.map((row) => (
+                <TableRow
+                  key={rowKey(row)}
+                  className={cn(onRowClick && "cursor-pointer")}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  onClick={onRowClick ? () => onRowClick(row) : undefined}
+                  onKeyDown={
+                    onRowClick
+                      ? (e) => {
+                          if (e.key === "Enter") onRowClick(row);
+                        }
+                      : undefined
+                  }
+                >
                   {columns.map((c) => (
                     <TableCell key={c.key} className={cn(c.className)}>
                       {c.cell ? c.cell(row) : String(read(row, c) ?? "")}
@@ -122,14 +169,23 @@ export function DataTable<T>({
               ))}
             </TableBody>
           </Table>
-          {shown.length > limit && (
-            <button
-              type="button"
-              className="w-full border-t py-2 text-sm text-primary hover:bg-muted/50"
-              onClick={() => setLimit((n) => n + pageSize)}
-            >
-              Show {Math.min(pageSize, shown.length - limit)} more
-            </button>
+          {pages > 1 && (
+            <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-xs text-muted-foreground">
+              <span className="tabular-nums">
+                {current * pageSize + 1}–{Math.min(shown.length, (current + 1) * pageSize)} of {shown.length}
+              </span>
+              <span className="flex items-center gap-1">
+                <Button variant="ghost" size="icon" className="size-7" onClick={() => setPage(current - 1)} disabled={current === 0} aria-label="Previous page">
+                  <ChevronLeft />
+                </Button>
+                <span className="tabular-nums">
+                  Page {current + 1} of {pages}
+                </span>
+                <Button variant="ghost" size="icon" className="size-7" onClick={() => setPage(current + 1)} disabled={current >= pages - 1} aria-label="Next page">
+                  <ChevronRight />
+                </Button>
+              </span>
+            </div>
           )}
         </div>
       )}

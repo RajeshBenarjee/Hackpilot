@@ -17,7 +17,7 @@ test("signing in as admin lands on the overview", async () => {
   await userEvent.type(await screen.findByLabelText("Email"), "admin@example.org");
   await userEvent.type(screen.getByLabelText("Password"), "hackpilot");
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-  expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: /^Good (morning|afternoon|evening), Event$/ })).toBeInTheDocument();
   expect(calls.find((c) => c.path === "/auth/login")?.body).toEqual({ email: "admin@example.org", password: "hackpilot" });
 });
 

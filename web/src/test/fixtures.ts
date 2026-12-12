@@ -111,6 +111,11 @@ export function adminApi(): Record<string, unknown> {
     "GET /status": [leader(), leader({ row_id: "L2", name: "Ravi K", status: "DELAYED", reached: true })],
     "GET /proposals": [proposal()],
     "GET /audit-log": audit,
+    "GET /registration/teams": teams,
+    "GET /registration/sync-status": { at: "", ok: true, new: 0, participants: 100, interval_seconds: 0, error: "" },
+    "GET /promotion/posts": [],
+    "GET /judging/panels": { approved: false, panels: [], conflicts_avoided: 0 },
+    "GET /logistics/pickups": { approved: false, trips: [], unserved: [] },
   };
 }
 

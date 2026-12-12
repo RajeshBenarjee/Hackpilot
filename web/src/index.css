@@ -1,42 +1,57 @@
 @import "tailwindcss";
-@import "@fontsource-variable/public-sans";
+@import "@fontsource-variable/inter";
 
 @custom-variant dark (&:is(.dark *));
 
-/* HackPilot tokens. Rail blue carries structure and primary actions; platform amber
-   is reserved for things that are live or need attention. */
+/* HackPilot tokens: a dark operations console. Violet carries primary actions and
+   the active route; cyan marks AI/automation; green, amber and red are reserved for
+   state (done, needs attention, failed) and never used as decoration.
+   Older token names (rail, amber, confirmed, escalated) are kept as aliases. */
 :root {
-  --rail: #1f3a68;
-  --rail-deep: #142847;
-  --paper: #f6f7f9;
-  --ink: #18212e;
-  --amber: #e8a317;
-  --confirmed: #2f7a55;
-  --escalated: #b3261e;
+  color-scheme: dark;
+  --bg: #090d18;
+  --sidebar: #0c1220;
+  --surface: #111827;
+  --surface-2: #161f31;
+  --line: #253047;
+  --text: #e6e9f2;
+  --text-muted: #8f9ab0;
+  --violet: #8b5cf6;
+  --violet-deep: #7c3aed;
+  --cyan: #22d3ee;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --error: #ef4444;
 
-  --background: var(--paper);
-  --foreground: var(--ink);
-  --card: #ffffff;
-  --card-foreground: var(--ink);
-  --popover: #ffffff;
-  --popover-foreground: var(--ink);
-  --primary: var(--rail);
+  --rail: var(--violet);
+  --rail-deep: var(--violet-deep);
+  --amber: var(--warning);
+  --confirmed: var(--success);
+  --escalated: var(--error);
+
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--violet);
   --primary-foreground: #ffffff;
-  --secondary: #e9edf3;
-  --secondary-foreground: var(--ink);
-  --muted: #eef1f5;
-  --muted-foreground: #5b6676;
-  --accent: #e6ecf6;
-  --accent-foreground: var(--rail);
-  --destructive: var(--escalated);
-  --border: #dde2ea;
-  --input: #cfd6e0;
-  --ring: #3b5f99;
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--text);
+  --muted: #151d2e;
+  --muted-foreground: var(--text-muted);
+  --accent: #1b2438;
+  --accent-foreground: var(--text);
+  --destructive: var(--error);
+  --border: var(--line);
+  --input: #2c3852;
+  --ring: #a78bfa;
   --radius: 0.5rem;
 }
 
 @theme inline {
-  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -58,6 +73,10 @@
   --color-rail: var(--rail);
   --color-rail-deep: var(--rail-deep);
   --color-amber: var(--amber);
+  --color-cyan: var(--cyan);
+  --color-violet: var(--violet);
+  --color-sidebar: var(--sidebar);
+  --color-surface-2: var(--surface-2);
   --color-confirmed: var(--confirmed);
   --color-escalated: var(--escalated);
   --radius-sm: calc(var(--radius) - 3px);
@@ -72,13 +91,21 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "tnum" 1, "cv11" 1;
+    font-feature-settings: "cv11" 1, "tnum" 1;
   }
   h1 {
-    @apply text-2xl font-semibold tracking-tight;
+    @apply text-xl font-semibold tracking-tight;
   }
   h2 {
-    @apply text-lg font-semibold;
+    @apply text-base font-medium;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--violet) 45%, transparent);
+  }
+  /* Quiet scrollbars on the dark surfaces. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2c3852 transparent;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2;

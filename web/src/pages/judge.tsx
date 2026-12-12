@@ -6,6 +6,7 @@ import { ApiError } from "@/api/client";
 import { type Assignment, type ScoreIn, useMyJudging, useScoreLink, useScoreMyTeam, useSubmitScoreLink } from "@/api/queries";
 import { EmptyState, ErrorState, Loading } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
+import { LogoMark } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/input";
@@ -69,7 +70,7 @@ export function ScoreForm({
                     onClick={() => setMarks((m) => ({ ...m, [c]: v }))}
                     className={cn(
                       "h-11 rounded-md border text-base font-semibold tabular-nums",
-                      on ? "border-rail bg-rail text-white" : "bg-card hover:bg-muted",
+                      on ? "border-violet bg-violet text-white" : "bg-card hover:bg-accent",
                     )}
                   >
                     {v}
@@ -129,7 +130,7 @@ export function JudgeHomePage() {
                 to={a.submitted ? "#" : `/judge/teams/${a.team_id}`}
                 aria-disabled={a.submitted}
                 onClick={(e) => a.submitted && e.preventDefault()}
-                className={cn("flex items-center gap-4 px-4 py-3", !a.submitted && "hover:bg-muted/60")}
+                className={cn("flex items-center gap-4 px-4 py-3", !a.submitted && "hover:bg-accent")}
               >
                 <div className="w-16 shrink-0">
                   <p className="text-lg font-semibold tabular-nums">{a.start ? formatTime(a.start).replace(/ ?[ap]m$/i, "") : "–"}</p>
@@ -144,7 +145,7 @@ export function JudgeHomePage() {
                     <Check className="size-3" /> {a.total?.toFixed(2)}
                   </Badge>
                 ) : (
-                  <span className="text-sm font-medium text-primary">Score</span>
+                  <span className="text-sm font-medium text-[#a78bfa]">Score</span>
                 )}
               </Link>
             </li>
@@ -164,7 +165,7 @@ export function JudgeTeamPage() {
   if (!mine.data) return <Loading rows={6} />;
   const a = mine.data.assignments.find((x) => x.team_id === teamId);
   const back = (
-    <Link to="/judge" className="mb-4 inline-flex items-center gap-1 text-sm text-primary">
+    <Link to="/judge" className="mb-4 inline-flex items-center gap-1 text-sm text-[#a78bfa]">
       <ChevronLeft className="size-4" /> Your teams
     </Link>
   );
@@ -210,7 +211,7 @@ export function ScoreLinkPage() {
   const submit = useSubmitScoreLink(token);
   const frame = (body: React.ReactNode) => (
     <div className="min-h-svh">
-      <header className="bg-rail px-4 py-3 text-sm font-semibold text-white">HackPilot judging</header>
+      <header className="flex items-center gap-2 border-b bg-sidebar px-4 py-3 text-sm font-semibold"><LogoMark className="size-6" /> HackPilot judging</header>
       <main className="mx-auto max-w-2xl px-4 py-6">{body}</main>
     </div>
   );

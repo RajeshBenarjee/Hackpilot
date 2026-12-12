@@ -1,4 +1,4 @@
-import { BedDouble, Bus } from "lucide-react";
+import { AlertTriangle, BedDouble, BedSingle, Bus, CheckCircle2, Clock, DoorOpen, Route, Sparkles, TrainFront, UsersRound } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -12,9 +12,11 @@ import {
   usePlan,
   useReplans,
   useRooms,
+  useProposals,
   useTeamArrivals,
 } from "@/api/queries";
 import { useSession } from "@/api/session";
+import { NotConnected, StatCard, StatGrid } from "@/components/kpi";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/page";
 import { StatusBadge } from "@/components/status";
 import { Badge } from "@/components/ui/badge";
@@ -55,8 +57,9 @@ function NotPlanned({ what, onPlan, busy }: { what: "rooms" | "pickups"; onPlan?
 function Beds({ used, capacity }: { used: number; capacity: number }) {
   return (
     <span className="flex gap-1" aria-label={`${used} of ${capacity} beds taken`}>
+      {used > capacity && <span className="sr-only">Over capacity</span>}
       {Array.from({ length: capacity }, (_, i) => (
-        <span key={i} className={cn("size-2.5 rounded-sm", i < used ? "bg-rail" : "border border-border")} />
+        <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < used ? (used > capacity ? "bg-escalated" : "bg-violet") : "bg-white/[0.07]")} />
       ))}
     </span>
   );
@@ -114,25 +117,32 @@ function RoomsTab({ rooms }: { rooms: Rooms }) {
         if (shown.length === 0) return null;
         return (
           <section key={building}>
-            <h2 className="mb-3">{building}</h2>
+            <h2 className="mb-3 text-sm text-muted-foreground">{building}</h2>
             <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {shown.map((r) => (
-                <li key={r.room_id} className="rounded-lg border bg-card p-4">
+                <li
+                  key={r.room_id}
+                  className={cn("rounded-xl border bg-card p-4", r.occupants.length > r.capacity && "border-escalated/50")}
+                >
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="font-semibold">
                       {r.room_id} <span className="text-sm font-normal text-muted-foreground">floor {r.floor}</span>
                     </p>
-                    <Badge tone={r.gender === "female" ? "amber" : "rail"} className="capitalize">
+                    <Badge tone={r.gender === "female" ? "cyan" : r.gender === "male" ? "rail" : "neutral"} className="capitalize">
                       {r.gender}
                     </Badge>
                   </div>
                   <Beds used={r.occupants.length} capacity={r.capacity} />
+                  <p className="mt-1.5 text-xs text-muted-foreground tabular-nums">
+                    {r.occupants.length}/{r.capacity} beds
+                    {r.occupants.length > r.capacity && <span className="ml-1 text-[#f87171]">over capacity</span>}
+                  </p>
                   <ul className="mt-3 space-y-0.5 text-sm">
                     {r.occupants.length === 0 ? (
                       <li className="text-muted-foreground">Empty</li>
                     ) : (
                       r.occupants.map((o) => (
-                        <li key={o.participant_id} className={cn(needle && o.name.toLowerCase().includes(needle) && "font-semibold text-rail")}>
+                        <li key={o.participant_id} className={cn(needle && o.name.toLowerCase().includes(needle) && "font-semibold text-[#c4b5fd]")}>
                           {o.name}
                         </li>
                       ))
@@ -193,7 +203,7 @@ function PickupsTab({ pickups, arrivals }: { pickups: Pickups; arrivals: TeamArr
               {plural(trips.length, "trip")}, coordinator {trips[0]?.coordinator || "not set"}
             </p>
           </div>
-          <ol className="divide-y rounded-lg border bg-card">
+          <ol className="divide-y rounded-xl border bg-card">
             {trips.map((t) => (
               <li key={t.trip_id} className="grid gap-3 p-4 sm:grid-cols-[6rem_1fr_9rem] sm:items-start">
                 <div>
@@ -211,7 +221,7 @@ function PickupsTab({ pickups, arrivals }: { pickups: Pickups; arrivals: TeamArr
                         <span className="font-medium">{team.name}</span>
                         {misses && <Badge tone="escalated" className="ml-2">Misses this pickup</Badge>}
                         {a && (
-                          <span className={cn("ml-2 text-xs", a.delay_minutes > 0 ? "text-[#7a5300]" : "text-muted-foreground")}>
+                          <span className={cn("ml-2 text-xs", a.delay_minutes > 0 ? "text-[#fbbf24]" : "text-muted-foreground")}>
                             {plural(a.people, "person", "people")}, {arrivalNote(a)}
                           </span>
                         )}
@@ -223,8 +233,8 @@ function PickupsTab({ pickups, arrivals }: { pickups: Pickups; arrivals: TeamArr
                   <p className="tabular-nums">
                     {t.seats_used}/{t.capacity} seats
                   </p>
-                  <span className="mt-1 block h-1.5 rounded-full bg-muted">
-                    <span className="block h-1.5 rounded-full bg-rail" style={{ width: `${Math.min(100, (t.seats_used / t.capacity) * 100)}%` }} />
+                  <span className="mt-1 block h-1.5 rounded-full bg-white/[0.06]">
+                    <span className="block h-1.5 rounded-full bg-cyan/80" style={{ width: `${Math.min(100, (t.seats_used / t.capacity) * 100)}%` }} />
                   </span>
                 </div>
               </li>
@@ -288,17 +298,121 @@ function ReplansTab({ replans }: { replans: Replan[] }) {
   );
 }
 
-/* ----------------------------------------------------------------- Page */
+/* ----------------------------------------------------------------- Pages */
 
-export function LogisticsPage() {
+/** A plan of this kind waiting in Approvals: never show it as confirmed. */
+function PendingPlan({ kind, label }: { kind: string; label: string }) {
+  const pending = useProposals("PENDING");
+  const waiting = (pending.data ?? []).filter((p) => p.kind === kind);
+  if (waiting.length === 0) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-violet/30 bg-violet/[0.07] px-4 py-3 text-sm">
+      <Sparkles className="size-4 text-[#a78bfa]" />
+      <span className="flex-1">
+        <span className="font-medium">A new {label} is waiting for approval.</span>{" "}
+        <span className="text-muted-foreground">What you see below is the last approved plan; the proposal changes nothing until you approve it.</span>
+      </span>
+      <Button size="sm" asChild>
+        <Link to="/approvals">Review in Approvals</Link>
+      </Button>
+    </div>
+  );
+}
+
+function RoomStats({ rooms }: { rooms: Rooms }) {
+  const housed = rooms.rooms.reduce((n, r) => n + r.occupants.length, 0);
+  const used = rooms.rooms.filter((r) => r.occupants.length > 0).length;
+  const over = rooms.rooms.filter((r) => r.occupants.length > r.capacity).length;
+  return (
+    <StatGrid className="mb-6">
+      <StatCard label="Total rooms" value={rooms.rooms.length} icon={DoorOpen} hint={`${rooms.beds} beds`} />
+      <StatCard label="Occupied rooms" value={used} icon={BedDouble} hint={`${rooms.rooms.length - used} available`} />
+      <StatCard label="Remaining beds" value={Math.max(0, rooms.beds - housed)} icon={BedSingle} hint={`${housed} beds taken`} />
+      <StatCard
+        label="Allocation"
+        value={rooms.guests ? `${Math.round((housed / rooms.guests) * 100)}%` : "–"}
+        icon={CheckCircle2}
+        hint={`${housed} of ${rooms.guests} guests housed`}
+        tone={rooms.unassigned.length ? "warning" : "success"}
+      />
+      <StatCard
+        label="Constraint issues"
+        value={rooms.unassigned.length + over}
+        icon={AlertTriangle}
+        hint={over ? `${over} over capacity` : rooms.unassigned.length ? "guests without a bed" : "none"}
+        tone={rooms.unassigned.length + over ? "error" : undefined}
+      />
+    </StatGrid>
+  );
+}
+
+export function AccommodationPage() {
+  const rooms = useRooms();
+  const plan = usePlan();
+  const run = () => plan.mutate("rooms", { onSuccess: planToast, onError: (e) => toast.error(e.message) });
+  return (
+    <>
+      <PageHeader
+        title="Accommodation"
+        description="Rooms by building, gender and capacity. HackPilot proposes the allocation; nothing is saved or emailed until you approve it."
+        actions={
+          rooms.data?.approved && (
+            <Button variant="outline" onClick={run} disabled={plan.isPending}>
+              <Sparkles /> New room plan
+            </Button>
+          )
+        }
+      />
+      <PendingPlan kind="logistics.room_plan" label="room plan" />
+      {rooms.error ? (
+        <ErrorState error={rooms.error} onRetry={() => void rooms.refetch()} />
+      ) : !rooms.data ? (
+        <Loading rows={6} />
+      ) : !rooms.data.approved ? (
+        <NotPlanned what="rooms" onPlan={run} busy={plan.isPending} />
+      ) : (
+        <>
+          <RoomStats rooms={rooms.data} />
+          <RoomsTab rooms={rooms.data} />
+          <NotConnected className="mt-6">
+            Moving one guest by hand needs a backend endpoint. To change rooms now, edit the Rooms tab in the Sheet or run a new room plan.
+          </NotConnected>
+        </>
+      )}
+    </>
+  );
+}
+
+function TransportStats({ pickups, arrivals }: { pickups: Pickups; arrivals: TeamArrival[] }) {
+  const vehicles = new Set(pickups.trips.map((t) => t.vehicle_id)).size;
+  const people = arrivals.reduce((n, a) => n + a.people, 0);
+  const trains = arrivals.filter((a) => !/bus|mgbs|jbs/i.test(a.station)).length;
+  const delayed = arrivals.filter((a) => a.delay_minutes > 0).length;
+  return (
+    <StatGrid className="mb-6">
+      <StatCard label="Incoming teams" value={arrivals.length} icon={UsersRound} hint={plural(people, "person", "people")} />
+      <StatCard label="Railway / bus" value={`${trains} / ${arrivals.length - trains}`} icon={TrainFront} hint="teams by arrival station" />
+      <StatCard label="Pickup trips" value={pickups.trips.length} icon={Route} hint={`${plural(vehicles, "vehicle")} in use`} />
+      <StatCard label="Delayed" value={delayed} icon={Clock} tone={delayed ? "warning" : undefined} hint="reported on calls" />
+      <StatCard
+        label="Not on a trip"
+        value={pickups.unserved.length}
+        icon={AlertTriangle}
+        tone={pickups.unserved.length ? "error" : undefined}
+        hint={pickups.unserved.length ? "need a decision" : "every team is covered"}
+      />
+    </StatGrid>
+  );
+}
+
+export function TransportationPage() {
   const me = useSession().data;
   const isAdmin = me?.role === "admin";
-  const rooms = useRooms(isAdmin);
   const pickups = usePickups();
   const arrivals = useTeamArrivals();
   const replans = useReplans(isAdmin);
   const plan = usePlan();
-  const run = (what: "rooms" | "pickups") => plan.mutate(what, { onSuccess: planToast, onError: (e) => toast.error(e.message) });
+  const run = () => plan.mutate("pickups", { onSuccess: planToast, onError: (e) => toast.error(e.message) });
 
   const pickupsBody =
     pickups.error ?? arrivals.error ? (
@@ -312,7 +426,7 @@ export function LogisticsPage() {
     ) : !pickups.data || !arrivals.data ? (
       <Loading rows={6} />
     ) : !pickups.data.approved ? (
-      <NotPlanned what="pickups" onPlan={isAdmin ? () => run("pickups") : undefined} busy={plan.isPending} />
+      <NotPlanned what="pickups" onPlan={isAdmin ? run : undefined} busy={plan.isPending} />
     ) : (
       <PickupsTab pickups={pickups.data} arrivals={arrivals.data} />
     );
@@ -320,7 +434,10 @@ export function LogisticsPage() {
   if (!isAdmin)
     return (
       <>
-        <PageHeader title="Pickups" description={`Trips from ${me?.station || "your station"} to the venue. Late teams move to later trips once the organizers approve.`} />
+        <PageHeader
+          title="Pickups"
+          description={`Trips from ${me?.station || "your station"} to the venue. Late teams move to later trips once the organizers approve.`}
+        />
         {pickupsBody}
       </>
     );
@@ -328,41 +445,23 @@ export function LogisticsPage() {
   return (
     <>
       <PageHeader
-        title="Logistics"
-        description="Rooms and station pickups. Nothing is saved or sent until you approve a plan."
+        title="Transportation"
+        description="Station pickups grouped by arrival time and vehicle. A delay reported on a call proposes a re-plan for you to approve."
         actions={
-          // Before a plan exists its tab offers "Plan ..."; afterwards, a new plan starts here.
-          <>
-            {rooms.data?.approved && (
-              <Button variant="outline" onClick={() => run("rooms")} disabled={plan.isPending}>
-                <BedDouble /> New room plan
-              </Button>
-            )}
-            {pickups.data?.approved && (
-              <Button variant="outline" onClick={() => run("pickups")} disabled={plan.isPending}>
-                <Bus /> New pickup plan
-              </Button>
-            )}
-          </>
+          pickups.data?.approved && (
+            <Button variant="outline" onClick={run} disabled={plan.isPending}>
+              <Bus /> New pickup plan
+            </Button>
+          )
         }
       />
-      <Tabs defaultValue="rooms">
+      <PendingPlan kind="logistics.pickup_plan" label="pickup plan" />
+      {pickups.data?.approved && arrivals.data && <TransportStats pickups={pickups.data} arrivals={arrivals.data} />}
+      <Tabs defaultValue="pickups">
         <TabsList className="mb-4">
-          <TabsTrigger value="rooms">Rooms</TabsTrigger>
           <TabsTrigger value="pickups">Pickups</TabsTrigger>
           <TabsTrigger value="replans">Re-plans{replans.data?.length ? ` (${replans.data.length})` : ""}</TabsTrigger>
         </TabsList>
-        <TabsContent value="rooms">
-          {rooms.error ? (
-            <ErrorState error={rooms.error} onRetry={() => void rooms.refetch()} />
-          ) : !rooms.data ? (
-            <Loading rows={6} />
-          ) : !rooms.data.approved ? (
-            <NotPlanned what="rooms" onPlan={() => run("rooms")} busy={plan.isPending} />
-          ) : (
-            <RoomsTab rooms={rooms.data} />
-          )}
-        </TabsContent>
         <TabsContent value="pickups">{pickupsBody}</TabsContent>
         <TabsContent value="replans">
           {replans.error ? (

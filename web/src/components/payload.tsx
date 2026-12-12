@@ -25,7 +25,7 @@ function RecordTable({ rows }: { rows: { [key: string]: Json }[] }) {
   return (
     <div className="overflow-x-auto rounded-md border">
       <table className="w-full text-xs">
-        <thead className="bg-muted/60 text-left text-muted-foreground">
+        <thead className="bg-sidebar text-left text-muted-foreground">
           <tr>
             {columns.map((c) => (
               <th key={c} className="px-2 py-1.5 font-medium">

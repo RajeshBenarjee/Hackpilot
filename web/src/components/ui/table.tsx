@@ -9,13 +9,13 @@ export function Table({ className, ...props }: React.ComponentProps<"table">) {
   );
 }
 export function TableHeader(props: React.ComponentProps<"thead">) {
-  return <thead className="[&_tr]:border-b" {...props} />;
+  return <thead className="bg-sidebar/60 [&_tr]:border-b [&_tr:hover]:bg-transparent" {...props} />;
 }
 export function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />;
 }
 export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
-  return <tr className={cn("border-b transition-colors hover:bg-muted/50", className)} {...props} />;
+  return <tr className={cn("border-b transition-colors hover:bg-white/[0.025]", className)} {...props} />;
 }
 export function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (

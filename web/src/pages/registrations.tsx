@@ -1,5 +1,6 @@
-import { RefreshCw, Send, Upload } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, ChevronRight, RefreshCw, Send, Sparkles, Upload, User, Users, UsersRound } from "lucide-react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 import {
   type IngestResult,
@@ -15,6 +16,7 @@ import {
   useTeams,
 } from "@/api/queries";
 import { type Column, DataTable } from "@/components/data-table";
+import { StatCard, StatGrid } from "@/components/kpi";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,34 +54,109 @@ function Issues({ codes, max = 2 }: { codes: string[]; max?: number }) {
   );
 }
 
+/** The five headline numbers from the cleaned data. */
+function RegistrationStats({ people, teams }: { people: Participant[]; teams: Team[] }) {
+  const solo = people.filter((p) => !p.team_id).length;
+  const clean = people.filter((p) => p.issues.length === 0).length;
+  const beds = people.filter((p) => p.needs_accommodation).length;
+  return (
+    <StatGrid className="mb-4">
+      <StatCard label="Participants" value={people.length} icon={Users} hint={`${beds} need a bed`} />
+      <StatCard label="Teams" value={teams.length} icon={UsersRound} hint={`${teams.filter((t) => t.issues.length === 0).length} complete`} />
+      <StatCard label="Individual sign-ups" value={solo} icon={User} hint="not in a team yet" />
+      <StatCard label="Confirmed" value={clean} icon={CheckCircle2} tone="success" hint="passed every check" />
+      <StatCard
+        label="Incomplete"
+        value={people.length - clean}
+        icon={AlertTriangle}
+        tone={people.length - clean ? "warning" : undefined}
+        hint="need a look"
+      />
+    </StatGrid>
+  );
+}
+
 /** The cleaning steps, in the order the cleaner applies them. */
 function Funnel({ q }: { q: Quality }) {
-  const rejected = q.rejected.length;
   const steps = [
     { figure: q.raw_rows, label: "sign-up rows received" },
     { figure: q.duplicates_merged, label: "duplicates merged" },
-    { figure: rejected, label: "rejected" },
-    { figure: q.participants, label: `participants in ${plural(q.teams, "team")}` },
+    { figure: q.rejected.length, label: "rejected" },
+    { figure: `${Math.round(q.clean_share * 100)}%`, label: "with no data problems" },
   ];
   return (
-    <Card className="mb-6">
-      <CardContent className="grid grid-cols-2 gap-4 p-5 sm:grid-cols-3 lg:grid-cols-5">
-        {steps.map((s, i) => (
-          <div key={s.label} className={i > 0 ? "lg:border-l lg:pl-5" : undefined}>
-            <p className="text-2xl font-semibold tabular-nums">{s.figure}</p>
-            <p className="text-sm text-muted-foreground">{s.label}</p>
+    <div className="mb-6 flex flex-wrap items-center gap-x-1 gap-y-2 rounded-xl border bg-sidebar px-4 py-3 text-[13px]">
+      <span className="mr-2 flex items-center gap-1.5 text-cyan">
+        <Sparkles className="size-3.5" /> Cleaning pipeline
+      </span>
+      {steps.map((st, i) => (
+        <span key={st.label} className="flex items-center gap-1">
+          {i > 0 && <ChevronRight className="size-3.5 text-[#4a5672]" aria-hidden />}
+          <span className="font-semibold tabular-nums">{st.figure}</span>
+          <span className="text-muted-foreground">{st.label}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function statusOf(p: Participant): { label: string; tone: "confirmed" | "amber" | "neutral" } {
+  if (p.issues.length === 0) return { label: "Confirmed", tone: "confirmed" };
+  if (p.issues.every((c) => c === "DUPLICATE_MERGED")) return { label: "Merged", tone: "neutral" };
+  return { label: "Needs review", tone: "amber" };
+}
+
+function ParticipantDialog({ p, team, onClose }: { p: Participant; team: string; onClose: () => void }) {
+  const rows: [string, ReactNode][] = [
+    ["Team", team ? `${team}${p.role === "leader" ? " (leader)" : ""}` : "No team"],
+    ["Email", p.email || "–"],
+    ["Phone", p.phone || "–"],
+    ["College", p.college || "–"],
+    ["City", [p.city, p.state].filter(Boolean).join(", ") || "–"],
+    ["Track", p.track || "–"],
+    ["Skills", p.skills.join(", ") || "–"],
+    ["Gender", p.gender || "–"],
+    ["Needs a bed", p.needs_accommodation ? "Yes" : "No"],
+    ["Arrives", p.arrival_station ? `${p.arrival_station}, ${formatDateTime(p.arrival_time)}` : "Local"],
+    ["Heard via", p.source || "–"],
+    ["Signed up", formatDateTime(p.created_at) || "–"],
+  ];
+  const status = statusOf(p);
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            {p.name} <Badge tone={status.tone}>{status.label}</Badge>
+          </DialogTitle>
+          <DialogDescription>{p.id} · contact details are masked</DialogDescription>
+        </DialogHeader>
+        <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 text-sm">
+          {rows.map(([k, v]) => (
+            <div key={k} className="contents">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 break-words">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        {p.issues.length > 0 && (
+          <div className="rounded-lg border border-amber/30 bg-amber/[0.06] p-3 text-sm">
+            <p className="mb-1.5 font-medium">Flagged by the cleaning checks</p>
+            <ul className="list-inside list-disc space-y-0.5 text-muted-foreground">
+              {p.issues.map((c) => (
+                <li key={c}>{issueLabel(c)}</li>
+              ))}
+            </ul>
           </div>
-        ))}
-        <div className="lg:border-l lg:pl-5">
-          <p className="text-2xl font-semibold tabular-nums">{Math.round(q.clean_share * 100)}%</p>
-          <p className="text-sm text-muted-foreground">with no data problems</p>
-        </div>
-      </CardContent>
-    </Card>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
 function ParticipantsTab({ people, teams }: { people: Participant[]; teams: Team[] }) {
+  const [params] = useSearchParams();
+  const [open, setOpen] = useState<Participant | null>(null);
   const [track, setTrack] = useState("");
   const [bed, setBed] = useState("");
   const [onlyIssues, setOnlyIssues] = useState(false);
@@ -103,6 +180,7 @@ function ParticipantsTab({ people, teams }: { people: Participant[]; teams: Team
         </div>
       ),
     },
+    { key: "phone", header: "Phone", className: "hidden 2xl:table-cell text-muted-foreground tabular-nums" },
     {
       key: "team",
       header: "Team",
@@ -115,6 +193,7 @@ function ParticipantsTab({ people, teams }: { people: Participant[]; teams: Team
       ),
     },
     { key: "college", header: "College", className: "hidden lg:table-cell" },
+    { key: "city", header: "City", className: "hidden 2xl:table-cell" },
     { key: "track", header: "Track", className: "hidden md:table-cell" },
     {
       key: "bed",
@@ -138,6 +217,16 @@ function ParticipantsTab({ people, teams }: { people: Participant[]; teams: Team
         ),
     },
     {
+      key: "status",
+      header: "Status",
+      className: "hidden sm:table-cell",
+      value: (p) => statusOf(p).label,
+      cell: (p) => {
+        const st = statusOf(p);
+        return <Badge tone={st.tone}>{st.label}</Badge>;
+      },
+    },
+    {
       key: "issues",
       header: "Problems",
       value: (p) => p.issues.map(issueLabel).join(" "),
@@ -145,12 +234,17 @@ function ParticipantsTab({ people, teams }: { people: Participant[]; teams: Team
     },
   ];
   return (
+    <>
+    {open && <ParticipantDialog p={open} team={teamName.get(open.team_id) ?? ""} onClose={() => setOpen(null)} />}
     <DataTable
       rows={rows}
       columns={columns}
       rowKey={(p) => p.id}
       searchPlaceholder="Search name, team, college"
       initialSort={{ key: "name" }}
+      initialQuery={params.get("q") ?? ""}
+      onRowClick={setOpen}
+      exportName="participants"
       empty="No participants match these filters."
       toolbar={
         <>
@@ -166,16 +260,18 @@ function ParticipantsTab({ people, teams }: { people: Participant[]; teams: Team
             <option value="false">No bed needed</option>
           </NativeSelect>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} className="size-4 accent-rail" />
+            <input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} className="size-4 accent-violet" />
             Only with problems
           </label>
         </>
       }
     />
+    </>
   );
 }
 
 function TeamsTab({ teams, people }: { teams: Team[]; people: Participant[] }) {
+  const [params] = useSearchParams();
   const [syncing, setSyncing] = useState(false);
   const person = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
   const columns: Column<Team>[] = [
@@ -199,6 +295,8 @@ function TeamsTab({ teams, people }: { teams: Team[]; people: Participant[] }) {
         rowKey={(t) => t.team_id}
         searchPlaceholder="Search teams"
         initialSort={{ key: "name" }}
+        initialQuery={params.get("q") ?? ""}
+        exportName="teams"
         toolbar={
           <Button variant="outline" size="sm" onClick={() => setSyncing(true)}>
             <Send /> Send leaders to arrivals
@@ -305,8 +403,8 @@ function CountTable({ title, counts, label, empty }: { title: string; counts: Re
               <li key={k} className="grid grid-cols-[1fr_auto] items-center gap-x-3 text-sm">
                 <span>{label(k)}</span>
                 <span className="tabular-nums">{n}</span>
-                <span className="col-span-2 h-1 rounded-full bg-muted">
-                  <span className="block h-1 rounded-full bg-rail/60" style={{ width: `${(n / max) * 100}%` }} />
+                <span className="col-span-2 h-1 rounded-full bg-white/[0.06]">
+                  <span className="block h-1 rounded-full bg-violet/70" style={{ width: `${(n / max) * 100}%` }} />
                 </span>
               </li>
             ))}
@@ -361,7 +459,7 @@ function ActionsTab({ q }: { q: Quality }) {
   if (q.action_items.length === 0)
     return <EmptyState title="Nothing to follow up">Every team and sign-up passed the checks.</EmptyState>;
   return (
-    <ul className="divide-y rounded-lg border bg-card">
+    <ul className="divide-y rounded-xl border bg-card">
       {q.action_items.map((a) => (
         <li key={`${a.kind}-${a.id}`} className="flex flex-wrap items-start justify-between gap-2 px-4 py-3">
           <div>
@@ -384,8 +482,8 @@ function FormSyncError() {
   const { data } = useSyncStatus();
   if (!data || data.ok) return null;
   return (
-    <p role="alert" className="mb-4 rounded-lg border border-escalated/40 bg-escalated/5 p-3 text-sm">
-      <span className="font-medium text-escalated">The sign-up form could not be read. </span>
+    <p role="alert" className="mb-4 rounded-xl border border-escalated/40 bg-escalated/[0.07] p-3 text-sm">
+      <span className="font-medium text-[#f87171]">The sign-up form could not be read. </span>
       {data.error} {data.at && <span className="text-muted-foreground">(tried {formatDateTime(data.at)})</span>}
     </p>
   );
@@ -404,6 +502,7 @@ function FormSyncNote() {
 }
 
 export function RegistrationsPage() {
+  const [params] = useSearchParams();
   const people = useParticipants();
   const teams = useTeams();
   const quality = useDataQuality();
@@ -470,8 +569,9 @@ export function RegistrationsPage() {
         </EmptyState>
       ) : (
         <>
+          <RegistrationStats people={ps} teams={ts} />
           <Funnel q={q} />
-          <Tabs defaultValue="participants">
+          <Tabs defaultValue={params.get("tab") ?? "participants"}>
             <TabsList className="mb-4">
               <TabsTrigger value="participants">Participants ({ps.length})</TabsTrigger>
               <TabsTrigger value="teams">Teams ({ts.length})</TabsTrigger>
@@ -491,6 +591,39 @@ export function RegistrationsPage() {
               <QualityTab q={q} />
             </TabsContent>
           </Tabs>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Teams on their own page: the same table and leader hand-off as the Registrations tab. */
+export function TeamsPage() {
+  const people = useParticipants();
+  const teams = useTeams();
+  const error = people.error ?? teams.error;
+  const ts = teams.data;
+  const complete = ts?.filter((t) => t.issues.length === 0).length ?? 0;
+  const leaders = ts?.filter((t) => t.leader_participant_id).length ?? 0;
+  const avg = ts?.length ? (ts.reduce((n, t) => n + t.size, 0) / ts.length).toFixed(1) : "–";
+  return (
+    <>
+      <PageHeader title="Teams" description="Teams formed from the cleaned sign-ups. Valid teams go to the arrivals board through their leader." />
+      {error ? (
+        <ErrorState error={error} onRetry={() => void Promise.all([people.refetch(), teams.refetch()])} />
+      ) : !people.data || !ts ? (
+        <Loading rows={8} />
+      ) : ts.length === 0 ? (
+        <EmptyState title="No teams yet">Teams appear here once sign-ups are pulled on the Registrations page.</EmptyState>
+      ) : (
+        <>
+          <StatGrid className="mb-6 xl:grid-cols-4">
+            <StatCard label="Teams" value={ts.length} icon={UsersRound} />
+            <StatCard label="Complete" value={complete} icon={CheckCircle2} tone="success" hint="size and leader are fine" />
+            <StatCard label="With one leader" value={leaders} icon={User} hint={`${ts.length - leaders} without`} />
+            <StatCard label="Average size" value={avg} icon={Users} hint="members per team" />
+          </StatGrid>
+          <TeamsTab teams={ts} people={people.data} />
         </>
       )}
     </>

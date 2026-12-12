@@ -1,4 +1,4 @@
-import { Phone, PhoneCall, Send } from "lucide-react";
+import { AlertOctagon, Bot, CheckCircle2, Clock, Phone, PhoneCall, PhoneMissed, Send, TrainFront } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import {
   useUnregistered,
 } from "@/api/queries";
 import { useSession } from "@/api/session";
+import { StatCard } from "@/components/kpi";
 import { EmptyState, ErrorState, Loading, PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +35,7 @@ const BOARD: Record<string, { label: string; className: string }> = {
   ESCALATED: { label: "Escalated", className: "text-[#FF9A8F]" },
   DELAYED: { label: "Delayed", className: "text-amber" },
   NO_ANSWER: { label: "No answer", className: "text-white/80" },
-  CALLING: { label: "Calling", className: "text-[#9CC3FF]" },
+  CALLING: { label: "Calling", className: "text-cyan" },
   PENDING: { label: "Not called", className: "text-white/55" },
   CONFIRMED: { label: "On time", className: "text-[#86DDB0]" },
 };
@@ -106,21 +107,21 @@ function Board({ leaders, canCall }: { leaders: Leader[]; canCall: (l: Leader) =
     });
 
   return (
-    <div className="overflow-hidden rounded-lg bg-rail-deep text-white shadow-sm">
+    <div className="overflow-hidden rounded-xl border bg-card text-foreground">
       <table className="w-full text-left text-sm">
         <caption className="sr-only">Team leaders by expected arrival</caption>
-        <thead className="border-b border-white/10 text-xs text-white/55">
+        <thead className="border-b bg-sidebar/60 text-xs text-white/55">
           <tr>
             <th scope="col" className="px-4 py-3 font-medium">Due</th>
             <th scope="col" className="px-4 py-3 font-medium">Team</th>
             <th scope="col" className="hidden px-4 py-3 font-medium md:table-cell">From</th>
             <th scope="col" className="px-4 py-3 font-medium">Status</th>
-            <th scope="col" className="hidden px-4 py-3 font-medium lg:table-cell">New time</th>
+            <th scope="col" className="hidden px-4 py-3 font-medium whitespace-nowrap lg:table-cell">New time</th>
             <th scope="col" className="hidden px-4 py-3 font-medium sm:table-cell">Bot</th>
             <th scope="col" className="px-4 py-3"><span className="sr-only">Call</span></th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-white/8">
+        <tbody className="divide-y divide-[#1c2539]">
           {leaders.map((l) => {
             const due = splitTime(l.expected_arrival);
             const eta = newTime(l);
@@ -140,7 +141,7 @@ function Board({ leaders, canCall }: { leaders: Leader[]; canCall: (l: Leader) =
                   <p className="text-xs text-white/55 capitalize">{l.mode}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <p className={cn("font-semibold", BOARD[l.status]?.className, l.status === "CALLING" && "motion-safe:animate-pulse")}>
+                  <p className={cn("font-semibold whitespace-nowrap", BOARD[l.status]?.className, l.status === "CALLING" && "motion-safe:animate-pulse")}>
                     {boardStatus(l)}
                   </p>
                   {l.status === "ESCALATED" && l.notes && <p className="mt-0.5 max-w-xs text-xs text-white/70">{l.notes}</p>}
@@ -155,7 +156,7 @@ function Board({ leaders, canCall }: { leaders: Leader[]; canCall: (l: Leader) =
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="text-white hover:bg-white/10 hover:text-white md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+                      className="border-violet/40 bg-violet/15 text-[#ddd6fe] hover:bg-violet/30 hover:text-white md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100"
                       disabled={l.status === "CALLING" || (call.isPending && call.variables === l.row_id)}
                       onClick={() => ring(l)}
                       aria-label={`Call ${l.name}`}
@@ -305,7 +306,7 @@ export function ArrivalsPage() {
   return (
     <>
       <PageHeader
-        title="Arrivals"
+        title={isAdmin ? "Arrival tracking" : "Arrivals"}
         description={description}
         actions={
           isAdmin && (
@@ -328,7 +329,7 @@ export function ArrivalsPage() {
         <EmptyState title="No team leaders yet">
           {isAdmin ? (
             <>
-              Send team leaders from <Link to="/registrations" className="text-primary underline">Registrations</Link> to fill the board.
+              Send team leaders from <Link to="/registrations" className="text-[#c4b5fd] underline">Registrations</Link> to fill the board.
             </>
           ) : (
             "Leaders for your station will appear here once the organizers send them."
@@ -336,6 +337,7 @@ export function ArrivalsPage() {
         </EmptyState>
       ) : (
         <>
+          <ArrivalStats leaders={all} />
           <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter by status">
             <StatusChip label="All" count={all.length} active={!status} onClick={() => setStatus("")} />
             {STATUSES.filter((s) => counts[s]).map((s) => (
@@ -369,11 +371,16 @@ export function ArrivalsPage() {
               {connected ? "Updates as answers come in" : "Refreshing every 10 seconds"}
             </span>
           </div>
-          {shown.length === 0 ? (
-            <EmptyState title="No leaders match">Clear the filters to see everyone.</EmptyState>
-          ) : (
-            <Board leaders={shown} canCall={(l) => isAdmin || l.station === me?.station} />
-          )}
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="min-w-0">
+              {shown.length === 0 ? (
+                <EmptyState title="No leaders match">Clear the filters to see everyone.</EmptyState>
+              ) : (
+                <Board leaders={shown} canCall={(l) => isAdmin || l.station === me?.station} />
+              )}
+            </div>
+            <VoicePanel leaders={all} />
+          </div>
         </>
       )}
       {dialog === "calls" && <StartCallsDialog waiting={waiting} onClose={() => setDialog(null)} />}
@@ -386,8 +393,8 @@ const CHIP_DOT: Record<string, string> = {
   ESCALATED: "bg-escalated",
   DELAYED: "bg-amber",
   NO_ANSWER: "bg-[#8a94a6]",
-  CALLING: "bg-rail",
-  PENDING: "bg-border",
+  CALLING: "bg-cyan",
+  PENDING: "bg-[#3a4766]",
   CONFIRMED: "bg-confirmed",
 };
 
@@ -410,13 +417,77 @@ function StatusChip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-sm",
-        active ? "border-rail bg-rail text-white" : "bg-card hover:bg-muted",
+        "inline-flex items-center gap-2 rounded-md border px-2.5 py-1 text-[13px] transition-colors",
+        active ? "border-violet/60 bg-violet/15 text-foreground" : "bg-card text-muted-foreground hover:bg-accent hover:text-foreground",
       )}
     >
       {tone && <span className={cn("size-2 rounded-full", CHIP_DOT[tone])} aria-hidden />}
       {label}
-      <span className={cn("tabular-nums", active ? "text-white/80" : "text-muted-foreground")}>{count}</span>
+      <span className={cn("tabular-nums", active ? "text-[#c4b5fd]" : "text-muted-foreground")}>{count}</span>
     </button>
+  );
+}
+
+/** Control-room counts, straight from the leaders' call statuses. */
+function ArrivalStats({ leaders }: { leaders: Leader[] }) {
+  const by = (st: string) => leaders.filter((l) => l.status === st).length;
+  const people = leaders.length;
+  return (
+    <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+      <StatCard label="Expected teams" value={people} icon={TrainFront} hint={`${new Set(leaders.map((l) => l.station)).size} stations`} />
+      <StatCard label="Confirmed" value={by("CONFIRMED")} icon={CheckCircle2} tone={by("CONFIRMED") ? "success" : undefined} hint="on their way" />
+      <StatCard label="On a call now" value={by("CALLING")} icon={PhoneCall} hint="voice agent" />
+      <StatCard label="Delayed" value={by("DELAYED")} icon={Clock} tone={by("DELAYED") ? "warning" : undefined} hint="new time below" />
+      <StatCard label="Unreachable" value={by("NO_ANSWER")} icon={PhoneMissed} tone={by("NO_ANSWER") ? "warning" : undefined} hint="will retry" />
+      <StatCard label="Need a person" value={by("ESCALATED")} icon={AlertOctagon} tone={by("ESCALATED") ? "error" : undefined} hint="escalated" />
+    </div>
+  );
+}
+
+const VOICE_ORDER = ["CALLING", "ESCALATED", "NO_ANSWER", "DELAYED", "CONFIRMED"];
+const VOICE_TEXT: Record<string, string> = {
+  CALLING: "Call in progress",
+  ESCALATED: "Escalation required",
+  NO_ANSWER: "Call unanswered",
+  DELAYED: "Delay reported on the call",
+  CONFIRMED: "Arrival confirmed",
+};
+
+/** What the voice agent has done with each leader so far (status and attempts; the API keeps no per-call timestamps). */
+function VoicePanel({ leaders }: { leaders: Leader[] }) {
+  const touched = leaders
+    .filter((l) => l.attempts > 0 || l.status === "CALLING")
+    .sort((a, b) => VOICE_ORDER.indexOf(a.status) - VOICE_ORDER.indexOf(b.status));
+  return (
+    <aside className="h-fit rounded-xl border bg-card">
+      <div className="flex items-center gap-2 border-b px-4 py-3">
+        <Bot className="size-4 text-cyan" />
+        <p className="text-sm font-medium">Voice agent activity</p>
+        <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+          {leaders.reduce((n, l) => n + l.attempts, 0)} calls
+        </span>
+      </div>
+      {touched.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[13px] text-muted-foreground">No calls yet. Start calls, or call one leader from the board.</p>
+      ) : (
+        <ul className="max-h-[28rem] divide-y overflow-y-auto">
+          {touched.map((l) => (
+            <li key={l.row_id} className="flex items-start gap-2.5 px-4 py-2.5 text-[13px]">
+              <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", CHIP_DOT[l.status] ?? "bg-[#3a4766]")} aria-hidden />
+              <div className="min-w-0">
+                <p className="truncate font-medium">{l.group_name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {VOICE_TEXT[l.status] ?? l.status} · {plural(l.attempts, "attempt")}
+                  {l.coordinator ? ` · coordinator ${l.coordinator}` : ""}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="border-t px-4 py-2.5 text-[11px] text-muted-foreground">
+        Changing a status by hand needs backend support; use a call, or edit the Leaders tab.
+      </p>
+    </aside>
   );
 }

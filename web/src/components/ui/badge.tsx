@@ -3,15 +3,16 @@ import type * as React from "react";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+  "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
   {
     variants: {
       tone: {
-        neutral: "bg-muted text-muted-foreground",
-        rail: "bg-accent text-rail",
-        confirmed: "bg-confirmed/12 text-confirmed",
-        amber: "bg-amber/18 text-[#7a5300]",
-        escalated: "bg-escalated/12 text-escalated",
+        neutral: "bg-white/6 text-muted-foreground ring-1 ring-inset ring-white/8",
+        rail: "bg-violet/14 text-[#c4b5fd] ring-1 ring-inset ring-violet/25",
+        cyan: "bg-cyan/10 text-cyan ring-1 ring-inset ring-cyan/25",
+        confirmed: "bg-confirmed/12 text-[#4ade80] ring-1 ring-inset ring-confirmed/25",
+        amber: "bg-amber/12 text-[#fbbf24] ring-1 ring-inset ring-amber/25",
+        escalated: "bg-escalated/12 text-[#f87171] ring-1 ring-inset ring-escalated/30",
         outline: "border border-border text-foreground",
       },
     },

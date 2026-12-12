@@ -106,16 +106,18 @@ export type Team = Schemas["TeamOut"];
 export type Quality = Schemas["DataQualityOut"];
 export type IngestResult = Schemas["IngestOut"];
 
-export function useParticipants() {
+export function useParticipants(enabled = true) {
   return useQuery({
     queryKey: ["registration", "participants"],
+    enabled,
     queryFn: () => unwrap(api.GET("/registration/participants")),
   });
 }
 
-export function useTeams() {
+export function useTeams(enabled = true) {
   return useQuery({
     queryKey: ["registration", "teams"],
+    enabled,
     queryFn: () => unwrap(api.GET("/registration/teams")),
   });
 }
@@ -373,5 +375,75 @@ export function useStrategyReview() {
   return useMutation({
     mutationFn: () => unwrap(api.POST("/promotion/strategy-review")),
     onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+// --- Post-event -----------------------------------------------------------------
+
+/** GET /postevent/feedback (the API leaves it untyped; this is its shape). */
+export interface FeedbackAnalysis {
+  invited: number;
+  responses: number;
+  response_rate: number;
+  average_rating: number | null;
+  nps: number | null;
+  promoters: number;
+  passives: number;
+  detractors: number;
+  tones: Record<string, number>;
+  themes: { name: string; praised: number; criticised: number }[];
+  praise: string[];
+  complaints: string[];
+  summary: string;
+  summary_source: string;
+}
+
+
+export function useFeedback(enabled = true) {
+  return useQuery({
+    queryKey: ["postevent", "feedback"],
+    enabled,
+    queryFn: async () => (await unwrap(api.GET("/postevent/feedback"))) as unknown as FeedbackAnalysis,
+  });
+}
+
+/** The final report as Markdown (plain text). */
+export function useReport() {
+  return useQuery({
+    queryKey: ["postevent", "report"],
+    queryFn: async () => {
+      const result = await api.GET("/postevent/report", { parseAs: "text" });
+      return unwrap(Promise.resolve(result)) as unknown as Promise<string>;
+    },
+  });
+}
+
+/** POSTs that answer with a proposal (or null when there is nothing to propose). */
+type ProposingPath = "/postevent/certificates/send" | "/postevent/feedback/reminders" | "/postevent/purge";
+
+export function usePropose(path: ProposingPath) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await unwrap(api.POST(path))) as unknown as ProposalRef | null,
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
+export function useRenderCertificates() {
+  return useMutation({
+    mutationFn: async () =>
+      (await unwrap(api.POST("/postevent/certificates/render"))) as unknown as {
+        rendered: number;
+        achievement: number;
+        files: string[];
+      },
+  });
+}
+
+export function useBuildReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => (await unwrap(api.POST("/postevent/report"))) as unknown as { markdown: string; pdf: string },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["postevent", "report"] }),
   });
 }
