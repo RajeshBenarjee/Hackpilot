@@ -23,15 +23,7 @@ as it is. The demo adds one new team, which gets the next free id (T008).
    ```
    Type the leader's phone, the leader's email and `Team Nova`. Every line must say
    `free`. Run it again for the member's phone and email.
-4. **Judges (optional, for the judging step).** Open `data\event\judges.csv` and
-   replace the three `@example.org` emails with real ones (yours, or the jury's if
-   you want them to score). Then:
-   ```
-   uv run python scripts/load_tab.py judges --check
-   uv run python scripts/load_tab.py judges
-   ```
-   Rooms (8), vehicles (3) and coordinators (4) are already loaded.
-5. **Rehearse once** with a different team name, phone and emails, so that the real
+4. **Rehearse once** with a different team name, phone and emails, so that the real
    run is the first time the jury sees Team Nova.
 
 ## B. 30 minutes before
@@ -166,16 +158,9 @@ in case the jury asks.
 - **Why:** accountability. If something goes wrong on event day, you can see
   exactly who decided it.
 
-### 9. Judging (if judges are loaded)
-- **Do:** Judging → plan panels → approve. Each judge gets a one-time scoring link
-  by email. Open one on a phone and score Team Nova; the leaderboard updates.
-- **Why:** judges are matched to tracks by expertise, and never judge a team from
-  their own college (conflict-of-interest check). Scoring links work on a phone
-  without an account.
-
-### 10. Close (20 s)
-- **Say:** "From a Google Form answer to a confirmed arrival, a room, a pickup and
-  a judging slot, with a person approving every step that reaches real people."
+### 9. Close (20 s)
+- **Say:** "From a Google Form answer to a confirmed arrival, a room and a
+  pickup, with a person approving every step that reaches real people."
 - **Also mention, if asked:** Promotion plans the social posts and tracks which
   channel brought sign-ups (the "How did you hear about us?" answer). After the
   event, it sends certificates and feedback forms, and can delete the raw personal
